@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Xuất số liệu NSMO (docs/data/*.csv) ra một file Excel và chép kèm 2 file CSV vào thư mục EXCEL_DIR
-(ví dụ thư mục OneDrive của phòng đã đồng bộ về máy). Chỉ dùng thư viện chuẩn Python (>= 3.8),
-không cần openpyxl.
+將 NSMO 資料（docs/data/*.csv）匯出為一份 Excel 檔案，並一併複製兩份 CSV 到 EXCEL_DIR 資料夾
+（例如已同步到本機的部門 OneDrive 資料夾）。僅使用 Python 標準函式庫（>= 3.8），不需安裝 openpyxl。
 
     set EXCEL_DIR=D:\\OneDrive\\...\\So lieu Web NSMO
     python scripts/export_excel.py
 
-Các sheet: HuongDan, TongHop_Ngay, TongHop_Thang, PhuTai_30p, CoCauNguon_30p.
+工作表（維持英文名稱以避免破壞外部連結／Power Query）：
+  HuongDan（說明）、TongHop_Ngay（每日彙總）、TongHop_Thang（每月彙總）、
+  PhuTai_30p（30 分鐘負載）、CoCauNguon_30p（30 分鐘發電結構）。
 """
 import csv
 import json
@@ -28,20 +29,20 @@ OUT_NAME = os.environ.get("EXCEL_NAME", "So_lieu_NSMO_HTD.xlsx")
 VN_TZ = timezone(timedelta(hours=7))
 
 NGUON = OrderedDict([
-    ("nd_than", "NĐ than"), ("tbk_khi", "TBK khí"), ("tbk_dau", "TBK dầu"),
-    ("nd_dau_fo", "NĐ dầu FO"), ("nd_dau_do", "NĐ dầu DO"), ("nd_khac", "NĐ khác"),
-    ("thuy_dien", "Thủy điện"), ("nhap_khau_tq", "Nhập khẩu TQ"), ("sinh_khoi", "Sinh khối"),
-    ("dien_gio", "Điện gió"), ("mt_farm", "ĐMT trang trại"), ("mt_mai_nha", "ĐMT mái nhà"),
-    ("khac_chua_phan_loai", "Khác (chưa phân loại)"),
+    ("nd_than", "燃煤發電"), ("tbk_khi", "燃氣渦輪(氣)"), ("tbk_dau", "燃氣渦輪(油)"),
+    ("nd_dau_fo", "重油發電(FO)"), ("nd_dau_do", "柴油發電(DO)"), ("nd_khac", "其他火力"),
+    ("thuy_dien", "水力發電"), ("nhap_khau_tq", "自中國購電"), ("sinh_khoi", "生質能"),
+    ("dien_gio", "風力發電"), ("mt_farm", "地面型光電"), ("mt_mai_nha", "屋頂型光電"),
+    ("khac_chua_phan_loai", "其他(未分類)"),
 ])
 NLTT = ["sinh_khoi", "dien_gio", "mt_farm", "mt_mai_nha"]
-THU = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+THU = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
 
-# Kiểu ô (chỉ số trong styles.xml)
+# 儲存格樣式（對應 styles.xml 索引）
 S_HDR, S_DATE, S_INT, S_DEC, S_PCT, S_TXT, S_TITLE = 1, 2, 3, 4, 5, 6, 7
 
 
-# ---------------------------------------------------------------- xlsx tối giản
+# ---------------------------------------------------------------- 精簡版 xlsx 產生器
 def col_name(i):
     s = ""
     i += 1
@@ -56,7 +57,7 @@ def excel_date(s):
 
 
 def sheet_xml(rows, widths, freeze=True, autofilter=True):
-    """rows: list các list (value, style). value None = ô trống."""
+    """rows：由 (value, style) 組成的二維串列；value 為 None 代表空白儲存格。"""
     out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">']
     if freeze:
@@ -119,7 +120,7 @@ STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 
 def write_xlsx(path, sheets):
-    """sheets: list (tên, xml)."""
+    """sheets：(工作表名稱, xml) 串列。"""
     n = len(sheets)
     ct = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -158,7 +159,7 @@ def write_xlsx(path, sheets):
             z.writestr(f"xl/worksheets/sheet{i}.xml", xml)
 
 
-# ---------------------------------------------------------------- số liệu
+# ---------------------------------------------------------------- 資料讀取與彙整
 def read_csv(name):
     p = os.path.join(DATA, name)
     if not os.path.exists(p):
@@ -190,7 +191,7 @@ def build():
     for r in cc:
         cc_day[r["ngay"]].append(r)
 
-    # ---- Tổng hợp ngày
+    # ---- 每日彙總
     daily = []
     for d in sorted(set(pt_day) | set(cc_day)):
         o = {"ngay": d}
@@ -214,9 +215,9 @@ def build():
             o["nltt"] = sum(o["g_" + k] for k in NLTT) / tot if tot else None
         daily.append(o)
 
-    hdr = ["Ngày", "Thứ", "Pmax (MW)", "Giờ Pmax", "Pmin (MW)", "Giờ Pmin", "Ptb (MW)", "A phụ tải (GWh)",
-           "Ptb/Pmax", "Pmin/Pmax", "Pmax Bắc (MW)", "Pmax Trung (MW)", "Pmax Nam (MW)"] + \
-          [f"{v} (GWh)" for v in NGUON.values()] + ["Tổng phát (GWh)", "Tỷ trọng NLTT"]
+    hdr = ["日期", "星期", "Pmax (MW)", "Pmax 時間", "Pmin (MW)", "Pmin 時間", "Ptb (MW)", "日用電量 A (GWh)",
+           "Ptb/Pmax", "Pmin/Pmax", "北部 Pmax (MW)", "中部 Pmax (MW)", "南部 Pmax (MW)"] + \
+          [f"{v} (GWh)" for v in NGUON.values()] + ["總發電量 (GWh)", "再生能源占比"]
     rows = [[(h, S_HDR) for h in hdr]]
     for o in daily:
         dd = date.fromisoformat(o["ngay"])
@@ -231,12 +232,12 @@ def build():
         rows.append(row)
     sh_day = sheet_xml(rows, [12, 6, 11, 9, 11, 9, 11, 12, 10, 10, 12, 12, 12] + [11] * len(NGUON) + [12, 11])
 
-    # ---- Tổng hợp tháng
+    # ---- 每月彙總
     months = OrderedDict()
     for o in daily:
         months.setdefault(o["ngay"][:7], []).append(o)
-    hdr = ["Tháng", "Số ngày", "Pmax (MW)", "Ngày Pmax", "Giờ Pmax", "Pmin (MW)", "Ngày Pmin", "Ptb (MW)",
-           "A phụ tải (GWh)"] + [f"{v} (GWh)" for v in NGUON.values()] + ["Tổng phát (GWh)", "Tỷ trọng NLTT"]
+    hdr = ["月份", "天數", "Pmax (MW)", "Pmax 日期", "Pmax 時間", "Pmin (MW)", "Pmin 日期", "平均負載 Ptb (MW)",
+           "月用電量 A (GWh)"] + [f"{v} (GWh)" for v in NGUON.values()] + ["總發電量 (GWh)", "再生能源占比"]
     rows = [[(h, S_HDR) for h in hdr]]
     for m, os_ in months.items():
         p = [o for o in os_ if "pmax" in o]
@@ -256,42 +257,41 @@ def build():
         rows.append(row)
     sh_month = sheet_xml(rows, [10, 8, 11, 12, 9, 11, 12, 11, 12] + [11] * len(NGUON) + [12, 11])
 
-    # ---- Số liệu 30 phút
-    hdr = ["Ngày", "Giờ", "Toàn quốc (MW)", "Bắc (MW)", "Trung (MW)", "Nam (MW)"]
+    # ---- 30 分鐘原始資料
+    hdr = ["日期", "時間", "全國 (MW)", "北部 (MW)", "中部 (MW)", "南部 (MW)"]
     rows = [[(h, S_HDR) for h in hdr]]
     for r in pt:
         rows.append([(excel_date(r["ngay"]), S_DATE), (r["gio"], S_TXT)] +
                     [(num(r[k]), S_DEC) for k in ("quoc_gia_MW", "bac_MW", "trung_MW", "nam_MW")])
     sh_pt = sheet_xml(rows, [12, 7, 14, 11, 11, 11])
 
-    hdr = ["Ngày", "Giờ"] + [f"{v} (MW)" for v in NGUON.values()]
+    hdr = ["日期", "時間"] + [f"{v} (MW)" for v in NGUON.values()]
     rows = [[(h, S_HDR) for h in hdr]]
     for r in cc:
         rows.append([(excel_date(r["ngay"]), S_DATE), (r["gio"], S_TXT)] + [(num(r.get(k)), S_DEC) for k in NGUON])
     sh_cc = sheet_xml(rows, [12, 7] + [12] * len(NGUON))
 
-    # ---- Hướng dẫn
-    now = datetime.now(VN_TZ).strftime("%H:%M %d/%m/%Y")
+    # ---- 說明頁
+    now = datetime.now(VN_TZ).strftime("%Y/%m/%d %H:%M")
     def rng(rs):
         ds = sorted({r["ngay"] for r in rs})
-        return f"{date.fromisoformat(ds[0]):%d/%m/%Y} – {date.fromisoformat(ds[-1]):%d/%m/%Y} ({len(ds)} ngày)" if ds else "chưa có"
+        return f"{date.fromisoformat(ds[0]):%Y/%m/%d} – {date.fromisoformat(ds[-1]):%Y/%m/%d}（{len(ds)} 天）" if ds else "尚無資料"
     info = [
-        [("Số liệu vận hành HTĐ quốc gia – NSMO", S_TITLE)],
+        [("越南國家電力系統運轉資料 – NSMO", S_TITLE)],
         [],
-        [("Nguồn", S_TXT), ("https://www.nsmo.vn/dashboard/tonghop", S_TXT)],
-        [("Cập nhật lúc", S_TXT), (now, S_TXT)],
-        [("Phụ tải 30 phút", S_TXT), (rng(pt), S_TXT)],
-        [("Cơ cấu nguồn 30 phút", S_TXT), (rng(cc), S_TXT)],
-        [("Dashboard", S_TXT), ("https://trathai.github.io/Phu-tai-HTD/", S_TXT)],
+        [("資料來源", S_TXT), ("https://www.nsmo.vn/dashboard/tonghop", S_TXT)],
+        [("更新時間（越南 UTC+7）", S_TXT), (now, S_TXT)],
+        [("30 分鐘負載資料", S_TXT), (rng(pt), S_TXT)],
+        [("30 分鐘發電結構資料", S_TXT), (rng(cc), S_TXT)],
+        [("網頁儀表板", S_TXT), ("https://trathai.github.io/Phu-tai-HTD/", S_TXT)],
         [],
-        [("Ghi chú", S_TXT)],
-        [("", 0), ("File được ghi đè tự động mỗi ngày (khoảng 09:20). Không sửa hay thêm sheet trong file này; "
-                   "muốn làm báo cáo thì tạo file khác và liên kết/Power Query tới file này.", S_TXT)],
-        [("", 0), ("Giờ là thời điểm cuối chu kỳ 30 phút; 24:00 là chu kỳ cuối ngày.", S_TXT)],
-        [("", 0), ("Ptb là trung bình 48 chu kỳ; A = ΣP × 0,5 h; sản lượng nguồn tính từ công suất 30 phút "
-                   "(giá trị âm của ĐMT trang trại ban đêm tính bằng 0).", S_TXT)],
-        [("", 0), ("NLTT = sinh khối + điện gió + ĐMT trang trại + ĐMT mái nhà.", S_TXT)],
-        [("", 0), ("Số liệu miền và số toàn quốc lấy từ hai bảng khác nhau của NSMO nên tổng 3 miền có thể lệch nhỏ.", S_TXT)],
+        [("說明與工作表對應", S_TXT)],
+        [("", 0), ("工作表：TongHop_Ngay（每日彙總）、TongHop_Thang（每月彙總）、PhuTai_30p（30 分鐘負載）、CoCauNguon_30p（30 分鐘發電結構）。工作表名稱保留英文以相容外部公式與 Power Query。", S_TXT)],
+        [("", 0), ("本檔案每日會自動覆寫（約越南時間 09:20）。請勿直接修改此檔案或新增工作表；若需製作報表，請另建檔案並以連結／Power Query 引用本檔。", S_TXT)],
+        [("", 0), ("時間欄位為 30 分鐘區間的結束時刻；24:00 代表當天最後一個區間（23:30–24:00）。", S_TXT)],
+        [("", 0), ("Ptb 為 48 個區間平均值；A = ΣP × 0.5 h；各電源發電量由 30 分鐘出力積分計算（地面型光電夜間負值以 0 計）。", S_TXT)],
+        [("", 0), ("再生能源 = 生質能 + 風力發電 + 地面型光電 + 屋頂型光電。", S_TXT)],
+        [("", 0), ("分區資料與全國資料來自 NSMO 兩個不同報表／序列，因此北、中、南三區加總與全國總值可能存在微小誤差。", S_TXT)],
     ]
     sh_info = sheet_xml(info, [22, 110], freeze=False, autofilter=False)
 
@@ -300,14 +300,14 @@ def build():
 
 
 def place(src, dst, tries=6, wait=20):
-    """Chép src -> dst; nếu dst đang bị khóa (có người mở) thì thử lại."""
+    """複製 src -> dst；若 dst 被鎖定（例如有人開啟中）則重試。"""
     for i in range(tries):
         try:
             shutil.copyfile(src, dst + ".tmp")
             os.replace(dst + ".tmp", dst)
             return True
         except PermissionError:
-            print(f"  {os.path.basename(dst)} đang bị khóa (có người mở?), thử lại sau {wait} s…", flush=True)
+            print(f"  {os.path.basename(dst)} 目前被鎖定（是否有人開啟中？），{wait} 秒後重試…", flush=True)
             try:
                 os.remove(dst + ".tmp")
             except OSError:
@@ -318,10 +318,10 @@ def place(src, dst, tries=6, wait=20):
 
 def main():
     if not OUT_DIR:
-        print("Chưa đặt EXCEL_DIR, bỏ qua xuất Excel.")
+        print("未設定 EXCEL_DIR，略過匯出 Excel。")
         return
     if not os.path.isdir(OUT_DIR):
-        print(f"Không thấy thư mục: {OUT_DIR}")
+        print(f"找不到資料夾：{OUT_DIR}")
         sys.exit(1)
     sheets = build()
     tmp = os.path.join(tempfile.gettempdir(), OUT_NAME)
@@ -331,7 +331,7 @@ def main():
         p = os.path.join(DATA, n)
         if os.path.exists(p):
             ok = place(p, os.path.join(OUT_DIR, n)) and ok
-    print(("Đã ghi" if ok else "CHƯA ghi được (file đang mở)") + f" vào {OUT_DIR}")
+    print(("已寫入" if ok else "寫入失敗（檔案可能正被開啟）") + f"：{OUT_DIR}")
     if not ok:
         sys.exit(1)
 

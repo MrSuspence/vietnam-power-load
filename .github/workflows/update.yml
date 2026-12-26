@@ -1,13 +1,13 @@
-name: Cap nhat phu tai NSMO
+name: 更新 NSMO 負載資料
 
 on:
   schedule:
-    - cron: "17 2 * * *"   # 09:17 giờ VN
-    - cron: "47 5 * * *"   # 12:47 giờ VN – chạy bù nếu sáng NSMO chưa có số liệu
+    - cron: "17 2 * * *"   # 越南時間 09:17（UTC+7）
+    - cron: "47 5 * * *"   # 越南時間 12:47（UTC+7）– 若上午 NSMO 尚未公布資料則進行補抓
   workflow_dispatch:
     inputs:
       tu_ngay:
-        description: "Lấy/bù số liệu từ ngày (yyyy-mm-dd)"
+        description: "抓取／補齊資料的起始日期（yyyy-mm-dd）"
         required: false
         default: "2026-01-01"
   push:
@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Bước 1: lấy số liệu trên máy Windows tại VN (self-hosted runner), vì NSMO chặn máy chủ nước ngoài.
+  # 步驟 1：在位於越南的 Windows 電腦（self-hosted runner）上抓取資料，因 NSMO 會封鎖海外伺服器。
   fetch:
     if: github.event_name != 'push'
     runs-on: self-hosted
@@ -41,10 +41,10 @@ jobs:
         with:
           ref: main
 
-      - name: Lay so lieu tu NSMO
+      - name: 從 NSMO 抓取資料
         run: python -u scripts/fetch_nsmo.py
 
-      - name: Commit so lieu moi
+      - name: 提交新資料（commit & push）
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -55,17 +55,17 @@ jobs:
             git push
             if ($LASTEXITCODE -ne 0) { exit 1 }
           } else {
-            Write-Output "Khong co thay doi."
+            Write-Output "No changes."
           }
           exit 0
 
-      - name: Xuat Excel vao OneDrive
+      - name: 匯出 Excel 至 OneDrive
         continue-on-error: true
         env:
           EXCEL_DIR: 'D:\OneDrive\P.HTD\3. Planning\Hien huu\So lieu Web NSMO'
         run: python -u scripts/export_excel.py
 
-  # Bước 2: đăng trang lên GitHub Pages (máy của GitHub).
+  # 步驟 2：部署靜態網頁至 GitHub Pages（使用 GitHub 託管的 runner）。
   deploy:
     needs: fetch
     if: always() && (needs.fetch.result == 'success' || needs.fetch.result == 'skipped')
