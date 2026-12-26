@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-Lấy số liệu vận hành HTĐ quốc gia (chu kỳ 30 phút) từ NSMO, ghi vào docs/data/:
-  - phu_tai.csv      : phụ tải toàn quốc và theo miền Bắc/Trung/Nam (MW), theo Báo cáo sản xuất (BCSX)
-                       quoc_gia_MW          = series "Quốc gia" của BCSX (GetBcsxChartDataPhuTai)
-  - co_cau_nguon.csv : công suất phát theo loại hình nguồn (MW), theo BCSX
-                       khac_chua_phan_loai  = tổng các loại hình NSMO mới thêm, chưa có cột riêng
+從 NSMO 抓取越南國家電力系統（HTĐ）運轉資料（30 分鐘區間），寫入 docs/data/：
+  - phu_tai.csv      : 全國及北／中／南三區負載（MW），取自生產報告（BCSX）
+                       quoc_gia_MW          = BCSX 的 "Quốc gia" 曲線（GetBcsxChartDataPhuTai）
+  - co_cau_nguon.csv : 依電源類型區分的發電出力（MW），取自 BCSX
+                       khac_chua_phan_loai  = NSMO 新增但尚未設置獨立欄位的電源類型加總
 
-- Tự bù mọi ngày còn thiếu từ START đến hôm qua (giờ Việt Nam), riêng cho từng file.
-- Lấy lại REFRESH_DAYS ngày gần nhất để cập nhật nếu NSMO hiệu chỉnh số liệu.
-- Chỉ dùng thư viện chuẩn của Python (>= 3.8).
+- 會針對每個檔案各自檢查並自動補齊從 START 到昨天（越南時間 UTC+7）缺少的所有日期。
+- 會重新抓取最近 REFRESH_DAYS 天的資料，以防 NSMO 事後修正數據。
+- 僅使用 Python 標準函式庫（>= 3.8）。
 
-Cách dùng:
-    python scripts/fetch_nsmo.py                 # bù ngày thiếu đến hôm qua
+使用方式：
+    python scripts/fetch_nsmo.py                 # 補齊缺少的日期至昨天
     python scripts/fetch_nsmo.py --from 2025-01-01
-    python scripts/fetch_nsmo.py --refresh 0     # không lấy lại ngày đã có
+    python scripts/fetch_nsmo.py --refresh 0     # 不重新抓取已存在的日期
 
-Nguồn: https://www.nsmo.vn/dashboard/tonghop (endpoint nội bộ của trang, không phải API công khai).
+資料來源：https://www.nsmo.vn/dashboard/tonghop（網站內部端點，非公開 API）。
 """
 import argparse
 import csv
@@ -43,15 +43,15 @@ PT_COLS = ["ngay", "gio", "quoc_gia_MW", "bac_MW", "trung_MW", "nam_MW"]
 
 
 def norm(s):
-    """Chuẩn hóa tên series (NFC, chữ thường) để so khớp không phụ thuộc cách mã hóa dấu."""
+    """將曲線名稱正規化（NFC、小寫），避免因越南文音調編碼方式不同而比對失敗。"""
     return unicodedata.normalize("NFC", str(s or "")).strip().lower()
 
 
-# Tên series trên BCSX phụ tải -> tên cột (MW)
+# BCSX 負載曲線名稱（須保留越南文以比對 API）-> CSV 欄位名稱（MW）
 MIEN = {norm("Quốc gia"): "quoc_gia_MW", norm("Bắc"): "bac_MW",
         norm("Trung"): "trung_MW", norm("Nam"): "nam_MW"}
 
-# Tên loại hình trên NSMO -> tên cột (MW)
+# NSMO 電源類型名稱（須保留越南文以比對 API）-> CSV 欄位名稱（MW）
 NGUON = {
     "Nhiệt điện than": "nd_than",
     "Tuabin khí (GAS)": "tbk_khi",
@@ -86,7 +86,7 @@ def get_json(url, retries=2):
             req = urllib.request.Request(url, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=20) as r:
                 return json.loads(r.read().decode("utf-8"))
-        except Exception as e:  # mạng chập chờn, 5xx...
+        except Exception as e:  # 網路不穩、5xx 等錯誤
             last = e
             time.sleep(2 * (i + 1))
     raise RuntimeError(f"{url}: {last}")
@@ -101,10 +101,9 @@ def hour_order(hh):
 
 
 def fetch_phu_tai(d, ds):
-    """48 dòng phụ tải của ngày d, hoặc None nếu NSMO chưa có đủ số liệu.
+    """取得日期 d 的 48 筆負載資料；若 NSMO 尚未提供完整資料則回傳 None。
 
-    Phụ tải toàn quốc và theo miền lấy cùng một nguồn là BCSX, để khớp với số NSMO công bố
-    và cân bằng được với cơ cấu nguồn.
+    全國與分區負載統一取自 BCSX，以與 NSMO 公布數值一致並能與發電結構平衡。
     """
     bcsx = get_json(URL_MIEN.format(d=ds)).get("result") or []
     reg = {}
@@ -125,11 +124,11 @@ def fetch_phu_tai(d, ds):
         if any(c not in r for c in ("bac_MW", "trung_MW", "nam_MW")):
             return None
         qg_v = r.get("quoc_gia_MW")
-        if qg_v is None:  # dự phòng: NSMO không trả series Quốc gia
+        if qg_v is None:  # 備援：NSMO 未回傳「Quốc gia（全國）」曲線時改以三區加總
             qg_v = round(r["bac_MW"] + r["trung_MW"] + r["nam_MW"], 1)
             if "qg" not in WARNED:
                 WARNED.add("qg")
-                print("  Cảnh báo: BCSX thiếu series 'Quốc gia', tạm lấy Bắc + Trung + Nam", flush=True)
+                print("  警告：BCSX 缺少 'Quốc gia'（全國）曲線，暫以北 + 中 + 南加總替代", flush=True)
         rows.append({"ngay": d.isoformat(), "gio": hlab(hh), "quoc_gia_MW": qg_v,
                      "bac_MW": r["bac_MW"], "trung_MW": r["trung_MW"], "nam_MW": r["nam_MW"]})
     if any(float(r["quoc_gia_MW"] or 0) <= 0 for r in rows):
@@ -138,17 +137,17 @@ def fetch_phu_tai(d, ds):
 
 
 def fetch_co_cau(d, ds):
-    """48 dòng cơ cấu nguồn của ngày d, hoặc None nếu chưa có số liệu."""
+    """取得日期 d 的 48 筆發電結構資料；若尚未有資料則回傳 None。"""
     res = get_json(URL_NGUON.format(d=ds)).get("result") or []
     by_hour = {}
     for s in res:
         name = s.get("name")
         col = NGUON.get(name)
         if not col:
-            # Không bỏ qua: cộng vào cột "khác" để tổng nguồn vẫn đủ.
+            # 不略過未知類型：累加至「其他（未分類）」欄位以維持總發電量完整。
             if name not in WARNED:
                 WARNED.add(name)
-                print(f"  Cảnh báo: loại hình mới chưa có cột: {name!r} (ghi vào {CC_KHAC})", flush=True)
+                print(f"  警告：發現尚未建欄的新電源類型：{name!r}（已寫入 {CC_KHAC}）", flush=True)
             for p in s.get("data") or []:
                 v = p.get("value")
                 h = by_hour.setdefault(p.get("hour"), {})
@@ -181,15 +180,15 @@ def load(path):
 
 
 def stale_days(data, col):
-    """Ngày lấy theo cấu trúc cũ -> cần lấy lại. Số liệu cũ vẫn giữ đến khi lấy lại xong.
+    """找出以舊結構抓取的日期 -> 需重新抓取。在重抓完成前仍保留舊資料。
 
-    Dấu hiệu: file có cột col nhưng ngày đó để trống cột này.
+    判斷方式：檔案內含欄位 col，但該日期的 col 值為空白。
     """
     return {k for k, rows in data.items() if any(col in r and (r[col] or "") == "" for r in rows)}
 
 
 def pending_from_meta():
-    """Danh sách ngày cần lấy lại còn dở từ lần chạy trước (lưu trong meta.json)."""
+    """從 meta.json 讀取上次尚未完成重抓的日期清單。"""
     try:
         with open(META_PATH, encoding="utf-8") as f:
             return json.load(f).get("can_lay_lai") or {}
@@ -215,19 +214,19 @@ def main():
     ap.add_argument("--max-days", type=int, default=500)
     ap.add_argument("--sleep", type=float, default=0.4)
     ap.add_argument("--budget-min", type=float, default=float(os.environ.get("BUDGET_MIN", "40")),
-                    help="Hết thời gian này thì dừng, lưu phần đã lấy; lần chạy sau làm tiếp.")
+                    help="超過此執行時間上限（分鐘）即停止並儲存已抓取進度；下次執行時繼續。")
     a = ap.parse_args()
 
     sets = {}
     pending = pending_from_meta()
-    # pt: cột quoc_gia_trangchu_MW (đã bỏ) trống = ngày còn lấy theo biểu đồ trang chủ, chưa theo BCSX.
+    # pt：若已移除的舊欄位 quoc_gia_trangchu_MW 為空，代表該日期仍取自首頁舊圖表而非 BCSX。
     for n, path, cols, fn, mark in (("pt", PT_PATH, PT_COLS, fetch_phu_tai, "quoc_gia_trangchu_MW"),
                                     ("cc", CC_PATH, CC_COLS, fetch_co_cau, CC_KHAC)):
         data = load(path)
         redo = (stale_days(data, mark) | set(pending.get(n) or [])) & set(data)
         sets[n] = {"path": path, "cols": cols, "fn": fn, "data": data, "redo": redo}
         if sets[n]["redo"]:
-            print(f"  {os.path.basename(path)}: {len(sets[n]['redo'])} ngày theo cấu trúc cũ, sẽ lấy lại.", flush=True)
+            print(f"  {os.path.basename(path)}：共有 {len(sets[n]['redo'])} 天為舊資料結構，將重新抓取。", flush=True)
 
     yesterday = datetime.now(VN_TZ).date() - timedelta(days=1)
     plan, d = [], date.fromisoformat(a.start)
@@ -240,10 +239,10 @@ def main():
             plan.append((d, need))
         d += timedelta(days=1)
     plan = plan[-a.max_days:]
-    # Ưu tiên các ngày gần nhất (hôm qua, ngày cần làm mới) trước, rồi mới bù lịch sử.
+    # 優先抓取最近的日期（昨天與需刷新日），再補抓較早的歷史資料。
     recent = [p for p in plan if (yesterday - p[0]).days <= max(a.refresh, 1)]
     plan = recent + [p for p in plan if p not in recent]
-    print(f"Cần lấy {len(plan)} ngày (đến {yesterday.isoformat()}).", flush=True)
+    print(f"需抓取 {len(plan)} 天（截至 {yesterday.isoformat()}）。", flush=True)
 
     def save_all():
         os.makedirs(DATA, exist_ok=True)
@@ -258,7 +257,7 @@ def main():
                 "ngay_cuoi": days[-1] if days else None,
             }
         meta["ngay_cuoi"] = meta["phu_tai.csv"]["ngay_cuoi"]
-        # Giữ danh sách ngày chưa lấy lại xong để lần chạy sau làm tiếp (vì cột đánh dấu cũ đã bị bỏ khi lưu).
+        # 保留尚未重抓完成的日期清單供下次續跑（因舊標記欄位在存檔時已移除）。
         meta["can_lay_lai"] = {n: sorted(s["redo"]) for n, s in sets.items() if s["redo"]}
         with open(META_PATH, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, indent=1)
@@ -269,7 +268,7 @@ def main():
     err, streak = [], 0
     for i, (d, need) in enumerate(plan, 1):
         if time.time() - t0 > a.budget_min * 60:
-            print(f"Hết {a.budget_min:.0f} phút: dừng ở {d.isoformat()}, lưu phần đã lấy; lần chạy sau làm tiếp.", flush=True)
+            print(f"已達 {a.budget_min:.0f} 分鐘時間上限：停在 {d.isoformat()}，已儲存進度；下次執行將接續處理。", flush=True)
             break
         ds = urllib.parse.quote(d.strftime("%d/%m/%Y"), safe="")
         td = time.time()
@@ -279,7 +278,7 @@ def main():
                 rows = sets[n]["fn"](d, ds)
             except Exception as e:
                 err.append(f"{d} {n}: {e}")
-                print("  lỗi", d, n, e, flush=True)
+                print("  錯誤", d, n, e, flush=True)
                 failed = True
                 continue
             if rows is None:
@@ -290,23 +289,23 @@ def main():
                 ok[n] += 1
         streak = streak + 1 if failed else 0
         if streak >= 3:
-            print("Dừng: gọi NSMO lỗi 3 ngày liên tiếp (mất mạng hoặc bị chặn).", flush=True)
+            print("停止：連續 3 天呼叫 NSMO 失敗（可能斷線或遭封鎖）。", flush=True)
             break
         if time.time() - td > 15:
-            print(f"  chậm: {d.isoformat()} mất {time.time() - td:.0f} s", flush=True)
+            print(f"  較慢：{d.isoformat()} 耗時 {time.time() - td:.0f} 秒", flush=True)
         if i % 20 == 0 or i == len(plan):
-            print(f"  {i}/{len(plan)} ngày, đến {d.isoformat()} ({(time.time() - t0) / 60:.1f} phút)", flush=True)
+            print(f"  進度 {i}/{len(plan)} 天，目前 {d.isoformat()}（已耗時 {(time.time() - t0) / 60:.1f} 分鐘）", flush=True)
         if i % 10 == 0:
             save_all()
         time.sleep(a.sleep)
 
     save_all()
 
-    print(f"Phụ tải: lấy {ok['pt']} ngày; Cơ cấu nguồn: lấy {ok['cc']} ngày; lỗi: {len(err)}.")
-    for n, lab in (("pt", "phụ tải"), ("cc", "cơ cấu nguồn")):
+    print(f"負載：成功 {ok['pt']} 天；發電結構：成功 {ok['cc']} 天；錯誤數：{len(err)}。")
+    for n, lab in (("pt", "負載"), ("cc", "發電結構")):
         if miss[n]:
-            print(f"  Ngày NSMO chưa có đủ số liệu {lab}:", ", ".join(miss[n][:20]))
-    # Báo lỗi (để GitHub gửi email) khi mọi lần gọi đều thất bại: thường là mất mạng/bị chặn.
+            print(f"  NSMO 尚未提供完整{lab}資料的日期：", ", ".join(miss[n][:20]))
+    # 當所有請求皆失敗時回傳非零結束碼（讓 GitHub 寄送通知信）：通常為斷線或遭封鎖。
     if err and sum(ok.values()) == 0:
         sys.exit(1)
 
