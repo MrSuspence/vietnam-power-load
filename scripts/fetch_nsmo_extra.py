@@ -346,7 +346,7 @@ def parse_htd_thong_so_html(body):
     }
 
 
-def http_get(path, retries=4):
+def http_get(path, retries=6):
     url = BASE + path
     last = None
     transient_tokens = ("407", "Tunnel", "Proxy", "429", "502", "503", "504", "timed out")
