@@ -1,0 +1,399 @@
+{
+ "updated_at_vn": "2026-12-28T10:07+07:00",
+ "d1": "2026-12-27",
+ "d0": "2026-12-28",
+ "nltt_week": [
+  "2026-12-21",
+  "2026-12-27"
+ ],
+ "bcsx_by_type_mwh": [
+  {
+   "key": "hydro",
+   "label": "水力發電",
+   "value": 87383.6
+  },
+  {
+   "key": "coal",
+   "label": "燃煤發電",
+   "value": 497521.15
+  },
+  {
+   "key": "oil_do",
+   "label": "柴油發電（DO）",
+   "value": 0.0
+  },
+  {
+   "key": "oil_fo",
+   "label": "重油發電（FO）",
+   "value": 0.0
+  },
+  {
+   "key": "gas",
+   "label": "燃氣渦輪",
+   "value": 89977.71
+  },
+  {
+   "key": "gas_oil",
+   "label": "燃氣渦輪（燒油）",
+   "value": 0.0
+  },
+  {
+   "key": "solar",
+   "label": "太陽光電",
+   "value": 46604.4
+  },
+  {
+   "key": "wind",
+   "label": "風力發電",
+   "value": 111674.64
+  },
+  {
+   "key": "biomass",
+   "label": "生質能",
+   "value": 4693.21
+  },
+  {
+   "key": "rooftop",
+   "label": "屋頂型光電",
+   "value": 40352.65
+  }
+ ],
+ "bcsx_by_owner_mwh": [
+  {
+   "key": "evn",
+   "label": "EVN（越南電力集團）",
+   "value": 30708.89
+  },
+  {
+   "key": "evngenco1",
+   "label": "EVNGENCO 1",
+   "value": 92912.5
+  },
+  {
+   "key": "evngenco2",
+   "label": "EVNGENCO 2",
+   "value": 28022.25
+  },
+  {
+   "key": "evngenco3",
+   "label": "EVNGENCO 3",
+   "value": 114239.57
+  },
+  {
+   "key": "pvn",
+   "label": "PVN（越南油氣）",
+   "value": 66470.29
+  },
+  {
+   "key": "tkv",
+   "label": "TKV（煤炭礦產）",
+   "value": 31129.72
+  },
+  {
+   "key": "bot",
+   "label": "BOT（民營電廠）",
+   "value": 148290.02
+  },
+  {
+   "key": "jsc",
+   "label": "JSC（股份公司）",
+   "value": 53373.79
+  },
+  {
+   "key": "import",
+   "label": "進口電力",
+   "value": 2940.88
+  },
+  {
+   "key": "other",
+   "label": "其他",
+   "value": 13384.97
+  }
+ ],
+ "nltt_plant_counts": [
+  {
+   "key": "solar",
+   "label": "太陽光電廠",
+   "count": 152
+  },
+  {
+   "key": "wind",
+   "label": "風力發電廠",
+   "count": 120
+  },
+  {
+   "key": "biomass",
+   "label": "生質能電廠",
+   "count": 11
+  }
+ ],
+ "htd_source_mix_mw": [
+  {
+   "key": "hydro",
+   "label": "水力發電",
+   "capacity_mw": 24292.8
+  },
+  {
+   "key": "coal",
+   "label": "燃煤發電",
+   "capacity_mw": 29096.0
+  },
+  {
+   "key": "solar",
+   "label": "太陽光電",
+   "capacity_mw": 9212.83
+  },
+  {
+   "key": "wind",
+   "label": "風力發電",
+   "capacity_mw": 7783.87
+  },
+  {
+   "key": "oil",
+   "label": "燃油發電",
+   "capacity_mw": 1286.0
+  },
+  {
+   "key": "biomass",
+   "label": "生質能發電",
+   "capacity_mw": 306.0
+  },
+  {
+   "key": "ccgt",
+   "label": "複循環燃氣發電",
+   "capacity_mw": 12169.0
+  },
+  {
+   "key": "gas_single",
+   "label": "單循環燃氣發電",
+   "capacity_mw": 17.0
+  },
+  {
+   "key": "thermal_other",
+   "label": "其他火力發電",
+   "capacity_mw": 241.0
+  },
+  {
+   "key": "other",
+   "label": "其他",
+   "capacity_mw": 179.0
+  }
+ ],
+ "htd_dispatch_actual": {
+  "date": "2026-12-27",
+  "rows": [
+   {
+    "key": "total_comm",
+    "label": "全國＋屋頂光電（商轉推估）",
+    "midday_mw": 34326.8,
+    "evening_mw": 37742.4
+   },
+   {
+    "key": "total_gen",
+    "label": "全國＋屋頂光電（發電端推估）",
+    "midday_mw": 36215.1,
+    "evening_mw": 37742.4
+   },
+   {
+    "key": "hydro",
+    "label": "水力發電",
+    "midday_mw": -124.6,
+    "evening_mw": 3844.4
+   },
+   {
+    "key": "coal",
+    "label": "燃煤發電",
+    "midday_mw": 16015.2,
+    "evening_mw": 23234.3
+   },
+   {
+    "key": "gas_do",
+    "label": "燃氣渦輪（天然氣＋柴油）",
+    "midday_mw": 2967.8,
+    "evening_mw": 4840.4
+   },
+   {
+    "key": "oil",
+    "label": "燃油發電",
+    "midday_mw": 0.0,
+    "evening_mw": 0.0
+   },
+   {
+    "key": "wind",
+    "label": "風力發電",
+    "midday_mw": 3834.7,
+    "evening_mw": 4179.6
+   },
+   {
+    "key": "solar_farm",
+    "label": "地面型光電",
+    "midday_mw": 5929.7,
+    "evening_mw": 0.0
+   },
+   {
+    "key": "rooftop_comm",
+    "label": "屋頂型光電（商轉推估）",
+    "midday_mw": 4010.4,
+    "evening_mw": 0.0
+   },
+   {
+    "key": "rooftop_gen",
+    "label": "屋頂型光電（發電端推估）",
+    "midday_mw": 5898.7,
+    "evening_mw": 0.0
+   },
+   {
+    "key": "import",
+    "label": "進口電力",
+    "midday_mw": 1495.3,
+    "evening_mw": 1442.8
+   },
+   {
+    "key": "other",
+    "label": "其他（生質能、南部柴油等）",
+    "midday_mw": 198.2,
+    "evening_mw": 200.8
+   }
+  ]
+ },
+ "htd_ops_summary": {
+  "date": "2026-12-27",
+  "commercial": {
+   "pmax_mw": 45692.2,
+   "pmax_time": "18:00",
+   "energy_gwh": 868.3
+  },
+  "generator": {
+   "pmax_mw": 45719.0,
+   "pmax_time": "18:00",
+   "energy_gwh": 881.2
+  },
+  "breakdown": [
+   {
+    "key": "hydro",
+    "label": "水力發電",
+    "energy_gwh": 51.4
+   },
+   {
+    "key": "coal",
+    "label": "燃煤發電",
+    "energy_gwh": 497.5
+   },
+   {
+    "key": "gas_do",
+    "label": "燃氣渦輪（天然氣＋柴油）",
+    "energy_gwh": 90.0
+   },
+   {
+    "key": "oil",
+    "label": "燃油發電",
+    "energy_gwh": 0.0
+   },
+   {
+    "key": "wind",
+    "label": "風力發電",
+    "energy_gwh": 111.7
+   },
+   {
+    "key": "solar_farm",
+    "label": "地面型光電",
+    "energy_gwh": 46.6
+   },
+   {
+    "key": "rooftop_comm",
+    "label": "屋頂型光電（商轉推估）",
+    "energy_gwh": 27.4
+   },
+   {
+    "key": "rooftop_gen",
+    "label": "屋頂型光電（發電端推估）",
+    "energy_gwh": 40.4
+   },
+   {
+    "key": "import",
+    "label": "進口電力",
+    "energy_gwh": 39.0
+   },
+   {
+    "key": "other",
+    "label": "其他（生質能、南部柴油等）",
+    "energy_gwh": 4.8
+   }
+  ]
+ },
+ "ttd_dispatch_forecast": {
+  "date": "2026-12-28",
+  "rows": [
+   {
+    "key": "total",
+    "label": "全國合計",
+    "installed_mw": 99368.5,
+    "midday_mw": 41120.0,
+    "evening_mw": 52840.7
+   },
+   {
+    "key": "hydro",
+    "label": "水力發電",
+    "installed_mw": 27800.9,
+    "midday_mw": 2913.7,
+    "evening_mw": 16606.1
+   },
+   {
+    "key": "coal",
+    "label": "燃煤發電",
+    "installed_mw": 31042.0,
+    "midday_mw": 19656.5,
+    "evening_mw": 25242.6
+   },
+   {
+    "key": "gas",
+    "label": "燃氣發電",
+    "installed_mw": 12169.0,
+    "midday_mw": 3424.0,
+    "evening_mw": 7247.0
+   },
+   {
+    "key": "oil",
+    "label": "燃油發電",
+    "installed_mw": 1286.0,
+    "midday_mw": 66.0,
+    "evening_mw": 66.0
+   },
+   {
+    "key": "biomass",
+    "label": "生質能",
+    "installed_mw": 312.5,
+    "midday_mw": 193.0,
+    "evening_mw": 193.0
+   },
+   {
+    "key": "solar_farm",
+    "label": "地面型光電",
+    "installed_mw": 9335.3,
+    "midday_mw": 7370.1,
+    "evening_mw": 0.0
+   },
+   {
+    "key": "wind",
+    "label": "風力發電",
+    "installed_mw": 8580.5,
+    "midday_mw": 2403.5,
+    "evening_mw": 3312.3
+   },
+   {
+    "key": "solar_rooftop",
+    "label": "屋頂型光電",
+    "installed_mw": 7755.3,
+    "midday_mw": 5052.5,
+    "evening_mw": 133.3
+   },
+   {
+    "key": "other",
+    "label": "其他",
+    "installed_mw": 1087.0,
+    "midday_mw": 40.7,
+    "evening_mw": 40.4
+   }
+  ]
+ }
+}
