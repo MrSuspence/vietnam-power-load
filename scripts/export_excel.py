@@ -283,7 +283,7 @@ def build():
         [("更新時間（越南 UTC+7）", S_TXT), (now, S_TXT)],
         [("30 分鐘負載資料", S_TXT), (rng(pt), S_TXT)],
         [("30 分鐘發電結構資料", S_TXT), (rng(cc), S_TXT)],
-        [("網頁儀表板", S_TXT), ("https://trathai.github.io/Phu-tai-HTD/", S_TXT)],
+        [("網頁儀表板", S_TXT), ("https://mrsuspence.github.io/vietnam-power-load/", S_TXT)],
         [],
         [("說明與工作表對應", S_TXT)],
         [("", 0), ("工作表：TongHop_Ngay（每日彙總）、TongHop_Thang（每月彙總）、PhuTai_30p（30 分鐘負載）、CoCauNguon_30p（30 分鐘發電結構）。工作表名稱保留英文以相容外部公式與 Power Query。", S_TXT)],
