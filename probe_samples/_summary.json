@@ -1,0 +1,516 @@
+{
+  "probed_at_vn": "2026-12-28T09:43:55+07:00",
+  "d1": "2026-12-27",
+  "d0": "2026-12-28",
+  "hist": "2026-11-28",
+  "week": [
+    "2026-12-21",
+    "2026-12-27"
+  ],
+  "results": [
+    {
+      "file": "01_bcsx_phu_tai.json",
+      "path": "/Dashboard/GetBcsxChartDataPhuTai?ngay=27%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 6848,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "list",
+        "inner_len": 4,
+        "first_item_keys": [
+          "name",
+          "data"
+        ]
+      }
+    },
+    {
+      "file": "02_bcsx_cong_suat_loai_hinh.json",
+      "path": "/Dashboard/GetBcsxChartDataCongSuatTheoLoaiHinh?ngay=27%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 18864,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "list",
+        "inner_len": 12,
+        "first_item_keys": [
+          "name",
+          "data"
+        ]
+      }
+    },
+    {
+      "file": "03_bcsx_phan_bo_loai_hinh.json",
+      "path": "/Dashboard/GetBcsxChartDataPhanBoTheoLoaiHinh?ngay=27%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 518,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "list",
+        "inner_len": 10,
+        "first_item_keys": [
+          "category",
+          "value"
+        ]
+      }
+    },
+    {
+      "file": "04_bcsx_phan_bo_chu_so_huu.json",
+      "path": "/Dashboard/GetBcsxChartDataPhanBoTheoChuSoHuu?ngay=27%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 501,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "list",
+        "inner_len": 10,
+        "first_item_keys": [
+          "category",
+          "value"
+        ]
+      }
+    },
+    {
+      "file": "05_nltt_tong_hop.json",
+      "path": "/Dashboard/GetTongHopSanLuongNltt?ngay=27%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 261,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "success",
+          "data"
+        ],
+        "inner_data_keys": [
+          "operationDay",
+          "solarEnergy",
+          "windEnergy",
+          "rooftopSolarEnergy",
+          "biomassEnergy"
+        ]
+      }
+    },
+    {
+      "file": "06_nltt_van_hanh_ngay.json",
+      "path": "/Dashboard/GetSoLieuVanHanhNlttNgay?ngay=27%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 482,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "success",
+          "data"
+        ],
+        "inner_data_keys": [
+          "operationDay",
+          "solarCurrent",
+          "solarMax",
+          "solarCOD",
+          "solarEnergy",
+          "windCurrent",
+          "windMax",
+          "windCOD",
+          "windEnergy",
+          "biomassCurrent",
+          "biomassMax",
+          "biomassCOD",
+          "biomassEnergy",
+          "totalCurrent",
+          "totalMax",
+          "totalCOD",
+          "totalEnergy"
+        ]
+      }
+    },
+    {
+      "file": "07_nltt_van_hanh_tuan.json",
+      "path": "/Dashboard/GetSoLieuVanHanhNlttTrongTuan?tungay=21%2F12%2F2026&denngay=27%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 1465,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "columns",
+          "line"
+        ]
+      }
+    },
+    {
+      "file": "08_nltt_cong_suat_mtmn.json",
+      "path": "/Dashboard/GetSoLieuCongSuatMtmn?tungay=21%2F12%2F2026&denngay=27%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 74041,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "success",
+          "data"
+        ],
+        "inner_data_len": 5
+      }
+    },
+    {
+      "file": "09_nltt_phan_bo.json",
+      "path": "/Dashboard/GetPhanBoNltt?tungay=21%2F12%2F2026&denngay=27%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 241,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "success",
+          "data"
+        ],
+        "inner_data_len": 3
+      }
+    },
+    {
+      "file": "10_htd_nguon_dien.json",
+      "path": "/api/services/app/Pages/GetChartNguonDien",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 877,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "status",
+          "message",
+          "data"
+        ],
+        "inner_data_keys": [
+          "nguonDiens"
+        ]
+      }
+    },
+    {
+      "file": "11_htd_phu_tai.json",
+      "path": "/api/services/app/Pages/GetChartPhuTaiVM?day=28%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 2625,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "status",
+          "message",
+          "data"
+        ],
+        "inner_data_keys": [
+          "thoiGianCapNhat",
+          "mauTheHienHT",
+          "mauTheHienMB",
+          "mauTheHienMT",
+          "mauTheHienMN",
+          "phuTais"
+        ]
+      }
+    },
+    {
+      "file": "12_htd_cong_suat_hd.html",
+      "path": "/HTDCongSuatHD?day=28%2F12%2F2026",
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 3127
+    },
+    {
+      "file": "13_htd_thong_so_vh.html",
+      "path": "/HTDThongSoVH?day=28%2F12%2F2026",
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 4131
+    },
+    {
+      "file": "14_ttd_gia_bien.json",
+      "path": "/api/services/app/Pages/GetChartGiaBienVM?day=28%2F12%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 2458,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "status",
+          "message",
+          "data"
+        ],
+        "inner_data_keys": [
+          "thoiGianCapNhat",
+          "mauTheHienHT",
+          "mauTheHienMB",
+          "mauTheHienMT",
+          "mauTheHienMN",
+          "giaBiens"
+        ]
+      }
+    },
+    {
+      "file": "15_ttd_cong_suat_hd.html",
+      "path": "/TTDCongSuatHD?day=28%2F12%2F2026",
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 4798
+    },
+    {
+      "file": "hist_bcsx_phan_bo_loai_hinh.json",
+      "path": "/Dashboard/GetBcsxChartDataPhanBoTheoLoaiHinh?ngay=28%2F11%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 520,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "list",
+        "inner_len": 10,
+        "first_item_keys": [
+          "category",
+          "value"
+        ]
+      }
+    },
+    {
+      "file": "hist_nltt_van_hanh_ngay.json",
+      "path": "/Dashboard/GetSoLieuVanHanhNlttNgay?ngay=28%2F11%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 481,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "success",
+          "data"
+        ],
+        "inner_data_keys": [
+          "operationDay",
+          "solarCurrent",
+          "solarMax",
+          "solarCOD",
+          "solarEnergy",
+          "windCurrent",
+          "windMax",
+          "windCOD",
+          "windEnergy",
+          "biomassCurrent",
+          "biomassMax",
+          "biomassCOD",
+          "biomassEnergy",
+          "totalCurrent",
+          "totalMax",
+          "totalCOD",
+          "totalEnergy"
+        ]
+      }
+    },
+    {
+      "file": "hist_htd_phu_tai.json",
+      "path": "/api/services/app/Pages/GetChartPhuTaiVM?day=28%2F11%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 6195,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "status",
+          "message",
+          "data"
+        ],
+        "inner_data_keys": [
+          "thoiGianCapNhat",
+          "mauTheHienHT",
+          "mauTheHienMB",
+          "mauTheHienMT",
+          "mauTheHienMN",
+          "phuTais"
+        ]
+      }
+    },
+    {
+      "file": "hist_ttd_gia_bien.json",
+      "path": "/api/services/app/Pages/GetChartGiaBienVM?day=28%2F11%2F2026",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes": 5688,
+      "schema": {
+        "type": "dict",
+        "keys": [
+          "result",
+          "targetUrl",
+          "success",
+          "error",
+          "unAuthorizedRequest",
+          "__abp"
+        ],
+        "__abp": true,
+        "inner_type": "dict",
+        "inner_keys": [
+          "status",
+          "message",
+          "data"
+        ],
+        "inner_data_keys": [
+          "thoiGianCapNhat",
+          "mauTheHienHT",
+          "mauTheHienMB",
+          "mauTheHienMT",
+          "mauTheHienMN",
+          "giaBiens"
+        ]
+      }
+    },
+    {
+      "file": "hist_ttd_cong_suat_hd.html",
+      "path": "/TTDCongSuatHD?day=28%2F11%2F2026",
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "bytes": 4797
+    }
+  ]
+}
