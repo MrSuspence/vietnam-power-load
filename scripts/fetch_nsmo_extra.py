@@ -334,9 +334,10 @@ def parse_htd_thong_so_html(body):
     }
 
 
-def http_get(path, retries=2):
+def http_get(path, retries=4):
     url = BASE + path
     last = None
+    transient_tokens = ("407", "Tunnel", "Proxy", "429", "502", "503", "504", "timed out")
     for i in range(retries):
         try:
             req = urllib.request.Request(url, headers=HEADERS)
@@ -344,7 +345,14 @@ def http_get(path, retries=2):
                 return r.read().decode("utf-8", errors="replace")
         except Exception as e:
             last = e
-            time.sleep(1.5 * (i + 1))
+            if i < retries - 1:
+                msg = str(e)
+                if any(tok in msg for tok in transient_tokens):
+                    wait = min(30, 5 * (2 ** i))
+                    print(f"  [重試 {i + 1}/{retries - 1}] {path} 暫時性錯誤，{wait} 秒後重試：{msg}", flush=True)
+                else:
+                    wait = 2 * (i + 1)
+                time.sleep(wait)
     raise RuntimeError(f"{url}: {last}")
 
 
@@ -617,16 +625,17 @@ def main():
     d1 = today_vn - timedelta(days=1)
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--from", dest="start", default=os.environ.get("EXTRA_START", "2026-01-01"))
+    ap.add_argument("--from", dest="start", default=os.environ.get("EXTRA_START") or os.environ.get("NSMO_START") or "2026-01-01")
     ap.add_argument("--refresh", type=int, default=int(os.environ.get("REFRESH_DAYS", "2")))
     ap.add_argument("--cap-backfill-days", type=int, default=int(os.environ.get("CAP_BACKFILL_DAYS", "30")),
                     help="裝置容量表回補天數（避免初次執行過久）")
-    ap.add_argument("--sleep", type=float, default=0.25)
+    ap.add_argument("--sleep", type=float, default=0.5)
     ap.add_argument("--budget-min", type=float, default=float(os.environ.get("EXTRA_BUDGET_MIN", "25")))
     args = ap.parse_args()
 
     t0 = time.time()
     d_start = date.fromisoformat(args.start)
+    print(f"起始日期：{d_start}（d1={d1}, d0={today_vn}, sleep={args.sleep}s）", flush=True)
     nltt_data = load_by_day(NLTT_PATH)
     mtmn_data = load_by_day(MTMN_PATH)
     fc_data = load_by_day(FC_PATH)
@@ -696,7 +705,7 @@ def main():
         if k not in nltt_data or (d1 - cur).days < args.refresh or nltt_data[k][0].get("rooftop_gen_gwh") in ("", None):
             need_nltt.append(cur)
         cur += timedelta(days=1)
-    need_nltt = sorted(need_nltt, key=lambda d: ((d1 - d).days > max(args.refresh, 1), d))
+    need_nltt = sorted(need_nltt, key=lambda d: ((d1 - d).days > max(args.refresh, 1), -d.toordinal()))
     print(f"[2/5] NLTT 每日：需抓取 {len(need_nltt)} 天…", flush=True)
     streak = 0
     for i, d in enumerate(need_nltt, 1):
@@ -707,13 +716,19 @@ def main():
             row = fetch_nltt_day(d)
             streak = 0
             if row:
+                prev = nltt_data.get(d.isoformat())
+                if prev:
+                    for wk_col in ("rooftop_gen_gwh", "nltt_all_pmax_MW"):
+                        if row.get(wk_col) in ("", None) and prev[0].get(wk_col) not in ("", None):
+                            row[wk_col] = prev[0][wk_col]
                 nltt_data[d.isoformat()] = [row]
                 ok_counts["nltt"] += 1
         except Exception as e:
             errors.append(f"nltt {d}: {e}")
             streak += 1
-            if streak >= 3:
-                print("  NLTT 連續失敗 3 次，中止此段。", flush=True)
+            if streak >= 5:
+                save_all()
+                print("  NLTT 連續失敗 5 次，中止此段。", flush=True)
                 break
         if i % 20 == 0:
             save_all()
@@ -738,7 +753,7 @@ def main():
         )
         if is_recent or missing_mtmn or missing_wk:
             need_weeks.append((ws, we))
-    need_weeks = sorted(need_weeks, key=lambda pair: ((d1 - pair[1]).days > 7, pair[0]))
+    need_weeks = sorted(need_weeks, key=lambda pair: ((d1 - pair[1]).days > 7, -pair[0].toordinal()))
     print(f"[3/5] 屋頂光電 MTMN 與 NLTT 週資料：需抓取 {len(need_weeks)} 週…", flush=True)
     streak = 0
     for i, (ws, we) in enumerate(need_weeks, 1):
@@ -756,8 +771,9 @@ def main():
         except Exception as e:
             errors.append(f"mtmn {ws}: {e}")
             streak += 1
-            if streak >= 3:
-                print("  MTMN 連續失敗 3 次，中止此段。", flush=True)
+            if streak >= 5:
+                save_all()
+                print("  MTMN 連續失敗 5 次，中止此段。", flush=True)
                 break
         if i % 10 == 0:
             save_all()
@@ -773,7 +789,7 @@ def main():
             if cur_d == today_vn or (today_vn - cur_d).days <= args.refresh or k not in store or len(store[k]) < 48:
                 items.append(cur_d)
             cur_d += timedelta(days=1)
-        return sorted(items, key=lambda d: ((today_vn - d).days > max(args.refresh, 1), d))
+        return sorted(items, key=lambda d: ((today_vn - d).days > max(args.refresh, 1), -d.toordinal()))
 
     need_fc = plan_30m(fc_data)
     need_pr = plan_30m(price_data)
@@ -796,8 +812,9 @@ def main():
             except Exception as e:
                 errors.append(f"{key_cnt} {d}: {e}")
                 streak += 1
-                if streak >= 3:
-                    print(f"  {label} 連續失敗 3 次，中止此段。", flush=True)
+                if streak >= 5:
+                    save_all()
+                    print(f"  {label} 連續失敗 5 次，中止此段。", flush=True)
                     break
             if i % 25 == 0:
                 save_all()
@@ -829,7 +846,9 @@ def main():
         except Exception as e:
             errors.append(f"cap {d}: {e}")
             streak += 1
-            if streak >= 3:
+            if streak >= 5:
+                save_all()
+                print("  裝置容量 連續失敗 5 次，中止此段。", flush=True)
                 break
         time.sleep(args.sleep)
 
