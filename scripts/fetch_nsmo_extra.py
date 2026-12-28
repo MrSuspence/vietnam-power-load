@@ -630,12 +630,13 @@ def main():
     ap.add_argument("--cap-backfill-days", type=int, default=int(os.environ.get("CAP_BACKFILL_DAYS", "30")),
                     help="裝置容量表回補天數（避免初次執行過久）")
     ap.add_argument("--sleep", type=float, default=0.5)
-    ap.add_argument("--budget-min", type=float, default=float(os.environ.get("EXTRA_BUDGET_MIN", "25")))
+    ap.add_argument("--budget-min", type=float, default=float(os.environ.get("EXTRA_BUDGET_MIN", "60")))
     args = ap.parse_args()
 
     t0 = time.time()
+    total_deadline = t0 + args.budget_min * 60
     d_start = date.fromisoformat(args.start)
-    print(f"起始日期：{d_start}（d1={d1}, d0={today_vn}, sleep={args.sleep}s）", flush=True)
+    print(f"起始日期：{d_start}（d1={d1}, d0={today_vn}, sleep={args.sleep}s, budget={args.budget_min:.0f}m）", flush=True)
     nltt_data = load_by_day(NLTT_PATH)
     mtmn_data = load_by_day(MTMN_PATH)
     fc_data = load_by_day(FC_PATH)
@@ -644,9 +645,6 @@ def main():
 
     errors = []
     ok_counts = {"nltt": 0, "mtmn_wk": 0, "fc": 0, "price": 0, "cap": 0}
-
-    def out_of_time():
-        return (time.time() - t0) > args.budget_min * 60
 
     def save_all():
         save_by_day(NLTT_PATH, NLTT_COLS, nltt_data)
@@ -670,8 +668,78 @@ def main():
         with open(META_EXTRA_PATH, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, indent=1)
 
+    def run_stage(label, items, handler, deadline, save_every=20, key_err=None):
+        if not items:
+            return
+        streak = 0
+        ran = 0
+        for i, item in enumerate(items, 1):
+            if time.time() >= deadline:
+                print(f"  {label} 已達本階段時間上限，保留進度。", flush=True)
+                break
+            ran += 1
+            try:
+                handler(item)
+                streak = 0
+            except Exception as e:
+                tag = item[0] if isinstance(item, tuple) else item
+                errors.append(f"{key_err} {tag}: {e}")
+                streak += 1
+                if streak >= 5:
+                    save_all()
+                    print(f"  {label} 連續失敗 5 次，中止此段。", flush=True)
+                    break
+            if save_every and i % save_every == 0:
+                save_all()
+                print(f"  {label} 進度 {i}/{len(items)}", flush=True)
+            time.sleep(args.sleep)
+        if ran:
+            save_all()
+
+    def handle_nltt(d):
+        row = fetch_nltt_day(d)
+        if row:
+            prev = nltt_data.get(d.isoformat())
+            if prev:
+                for wk_col in ("rooftop_gen_gwh", "nltt_all_pmax_MW"):
+                    if row.get(wk_col) in ("", None) and prev[0].get(wk_col) not in ("", None):
+                        row[wk_col] = prev[0][wk_col]
+            nltt_data[d.isoformat()] = [row]
+            ok_counts["nltt"] += 1
+
+    def handle_week(item):
+        ws, we, do_mtmn, do_wk = item
+        if do_wk:
+            apply_nltt_week(ws, we, nltt_data)
+        if do_mtmn:
+            wk_mtmn = fetch_mtmn_week(ws, we)
+            for d_iso, rows in wk_mtmn.items():
+                if d_iso <= d1.isoformat():
+                    mtmn_data[d_iso] = rows
+        ok_counts["mtmn_wk"] += 1
+
+    def handle_fc(d):
+        rows = fetch_htd_forecast(d)
+        if rows:
+            fc_data[d.isoformat()] = rows
+            ok_counts["fc"] += 1
+
+    def handle_pr(d):
+        rows = fetch_ttd_price(d)
+        if rows:
+            price_data[d.isoformat()] = rows
+            ok_counts["price"] += 1
+
+    def handle_cap(d):
+        parsed, rows = fetch_capacity_day(d)
+        if parsed and rows:
+            # 寫入 HTML 內文實際標註的日期（避免 NSMO 後端 off-by-one 偏移）
+            if parsed["date"] not in cap_data:
+                cap_data[parsed["date"]] = rows
+                ok_counts["cap"] += 1
+
     # 1. 快照優先更新（最新一次執行必備）
-    print(f"[1/5] 更新最新快照（d1={d1}, d0={today_vn}）…", flush=True)
+    print(f"[階段 1] 更新最新快照與近期資料（d1={d1}, d0={today_vn}）…", flush=True)
     snap = fetch_snapshots(d1, today_vn)
     prev_snap = {}
     if os.path.exists(SNAP_PATH):
@@ -697,46 +765,22 @@ def main():
         ]
         ok_counts["cap"] += 1
 
-    # 2. NLTT 每日運轉資料 + MTMN 30 分鐘（以 ISO 週抓取，一年只要 52 次）
-    need_nltt = []
+    # 整理各資料集的待抓清單（拆分為「近期」與「歷史」，皆由新到舊排序）
+    recent_nltt, hist_nltt = [], []
     cur = d_start
     while cur <= d1:
         k = cur.isoformat()
-        if k not in nltt_data or (d1 - cur).days < args.refresh or nltt_data[k][0].get("rooftop_gen_gwh") in ("", None):
-            need_nltt.append(cur)
+        is_recent = (d1 - cur).days < args.refresh
+        if is_recent:
+            recent_nltt.append(cur)
+        elif k not in nltt_data:
+            hist_nltt.append(cur)
         cur += timedelta(days=1)
-    need_nltt = sorted(need_nltt, key=lambda d: ((d1 - d).days > max(args.refresh, 1), -d.toordinal()))
-    print(f"[2/5] NLTT 每日：需抓取 {len(need_nltt)} 天…", flush=True)
-    streak = 0
-    for i, d in enumerate(need_nltt, 1):
-        if out_of_time():
-            print("  已達時間上限，保留進度。", flush=True)
-            break
-        try:
-            row = fetch_nltt_day(d)
-            streak = 0
-            if row:
-                prev = nltt_data.get(d.isoformat())
-                if prev:
-                    for wk_col in ("rooftop_gen_gwh", "nltt_all_pmax_MW"):
-                        if row.get(wk_col) in ("", None) and prev[0].get(wk_col) not in ("", None):
-                            row[wk_col] = prev[0][wk_col]
-                nltt_data[d.isoformat()] = [row]
-                ok_counts["nltt"] += 1
-        except Exception as e:
-            errors.append(f"nltt {d}: {e}")
-            streak += 1
-            if streak >= 5:
-                save_all()
-                print("  NLTT 連續失敗 5 次，中止此段。", flush=True)
-                break
-        if i % 20 == 0:
-            save_all()
-            print(f"  NLTT 進度 {i}/{len(need_nltt)}", flush=True)
-        time.sleep(args.sleep)
+    recent_nltt.sort(reverse=True)
+    hist_nltt.sort(reverse=True)
 
     weeks = week_starts_between(d_start, d1)
-    need_weeks = []
+    recent_weeks, hist_weeks = [], []
     for ws in weeks:
         we = ws + timedelta(days=6)
         end_chk = min(we, d1)
@@ -748,109 +792,87 @@ def main():
         )
         missing_wk = any(
             (ws + timedelta(days=j)).isoformat() in nltt_data
-            and nltt_data[(ws + timedelta(days=j)).isoformat()][0].get("nltt_all_pmax_MW") in ("", None)
+            and (
+                nltt_data[(ws + timedelta(days=j)).isoformat()][0].get("nltt_all_pmax_MW") in ("", None)
+                or nltt_data[(ws + timedelta(days=j)).isoformat()][0].get("rooftop_gen_gwh") in ("", None)
+            )
             for j in range((end_chk - ws).days + 1)
         )
-        if is_recent or missing_mtmn or missing_wk:
-            need_weeks.append((ws, we))
-    need_weeks = sorted(need_weeks, key=lambda pair: ((d1 - pair[1]).days > 7, -pair[0].toordinal()))
-    print(f"[3/5] 屋頂光電 MTMN 與 NLTT 週資料：需抓取 {len(need_weeks)} 週…", flush=True)
-    streak = 0
-    for i, (ws, we) in enumerate(need_weeks, 1):
-        if out_of_time():
-            print("  已達時間上限，保留進度。", flush=True)
-            break
-        try:
-            apply_nltt_week(ws, we, nltt_data)
-            wk_mtmn = fetch_mtmn_week(ws, we)
-            for d_iso, rows in wk_mtmn.items():
-                if d_iso <= d1.isoformat():
-                    mtmn_data[d_iso] = rows
-            ok_counts["mtmn_wk"] += 1
-            streak = 0
-        except Exception as e:
-            errors.append(f"mtmn {ws}: {e}")
-            streak += 1
-            if streak >= 5:
-                save_all()
-                print("  MTMN 連續失敗 5 次，中止此段。", flush=True)
-                break
-        if i % 10 == 0:
-            save_all()
-            print(f"  週資料進度 {i}/{len(need_weeks)}", flush=True)
-        time.sleep(args.sleep)
+        do_mtmn = is_recent or missing_mtmn
+        do_wk = is_recent or missing_wk
+        if do_mtmn or do_wk:
+            entry = (ws, we, do_mtmn, do_wk)
+            if is_recent:
+                recent_weeks.append(entry)
+            else:
+                hist_weeks.append(entry)
+    recent_weeks.sort(key=lambda item: -item[0].toordinal())
+    hist_weeks.sort(key=lambda item: -item[0].toordinal())
 
-    # 3. HTĐ 預測負載 & TTĐ 邊際電價（優先抓 d0 當日，再補歷史）
-    def plan_30m(store):
-        items = []
+    def split_30m(store):
+        recent, hist = [], []
         cur_d = d_start
         while cur_d <= today_vn:
             k = cur_d.isoformat()
-            if cur_d == today_vn or (today_vn - cur_d).days <= args.refresh or k not in store or len(store[k]) < 48:
-                items.append(cur_d)
+            is_recent = cur_d == today_vn or (today_vn - cur_d).days <= args.refresh
+            if is_recent:
+                recent.append(cur_d)
+            elif k not in store or len(store[k]) < 48:
+                hist.append(cur_d)
             cur_d += timedelta(days=1)
-        return sorted(items, key=lambda d: ((today_vn - d).days > max(args.refresh, 1), -d.toordinal()))
+        recent.sort(reverse=True)
+        hist.sort(reverse=True)
+        return recent, hist
 
-    need_fc = plan_30m(fc_data)
-    need_pr = plan_30m(price_data)
-    print(f"[4/5] HTĐ 預測負載（{len(need_fc)} 天）、TTĐ 邊際電價（{len(need_pr)} 天）…", flush=True)
-    for label, todo, fn, store, key_cnt in (
-        ("HTĐ 預測負載", need_fc, fetch_htd_forecast, fc_data, "fc"),
-        ("TTĐ 邊際電價", need_pr, fetch_ttd_price, price_data, "price"),
-    ):
-        streak = 0
-        for i, d in enumerate(todo, 1):
-            if out_of_time():
-                print(f"  {label} 已達時間上限，保留進度。", flush=True)
-                break
-            try:
-                rows = fn(d)
-                streak = 0
-                if rows:
-                    store[d.isoformat()] = rows
-                    ok_counts[key_cnt] += 1
-            except Exception as e:
-                errors.append(f"{key_cnt} {d}: {e}")
-                streak += 1
-                if streak >= 5:
-                    save_all()
-                    print(f"  {label} 連續失敗 5 次，中止此段。", flush=True)
-                    break
-            if i % 25 == 0:
-                save_all()
-                print(f"  {label} 進度 {i}/{len(todo)}", flush=True)
-            time.sleep(args.sleep)
+    recent_fc, hist_fc = split_30m(fc_data)
+    recent_pr, hist_pr = split_30m(price_data)
 
-    # 4. TTDCongSuatHD 歷史總裝置容量表（預設補近 30 天 + 今日）
     cap_start = max(d_start, today_vn - timedelta(days=args.cap_backfill_days))
-    need_cap = []
+    recent_cap, hist_cap = [], []
     cur = cap_start
     while cur <= today_vn:
         if cur.isoformat() not in cap_data:
-            need_cap.append(cur)
+            if (today_vn - cur).days <= args.refresh:
+                recent_cap.append(cur)
+            else:
+                hist_cap.append(cur)
         cur += timedelta(days=1)
-    need_cap.reverse()
-    print(f"[5/5] 總裝置容量歷史表：需探測 {len(need_cap)} 天…", flush=True)
-    streak = 0
-    for d in need_cap:
-        if out_of_time():
-            break
-        try:
-            parsed, rows = fetch_capacity_day(d)
-            streak = 0
-            if parsed and rows:
-                # 寫入 HTML 內文實際標註的日期（避免 NSMO 後端 off-by-one 偏移）
-                if parsed["date"] not in cap_data:
-                    cap_data[parsed["date"]] = rows
-                    ok_counts["cap"] += 1
-        except Exception as e:
-            errors.append(f"cap {d}: {e}")
-            streak += 1
-            if streak >= 5:
-                save_all()
-                print("  裝置容量 連續失敗 5 次，中止此段。", flush=True)
+    recent_cap.sort(reverse=True)
+    hist_cap.sort(reverse=True)
+
+    # 階段 1：優先抓完所有資料集的近期資料（確保 4 個分頁都有最新畫面）
+    print(
+        f"  近期清單：NLTT {len(recent_nltt)} 天、週資料 {len(recent_weeks)} 週、"
+        f"預測負載 {len(recent_fc)} 天、邊際電價 {len(recent_pr)} 天、裝置容量 {len(recent_cap)} 天",
+        flush=True,
+    )
+    run_stage("NLTT 每日(近期)", recent_nltt, handle_nltt, total_deadline, save_every=20, key_err="nltt")
+    run_stage("屋頂光電 MTMN / NLTT 週(近期)", recent_weeks, handle_week, total_deadline, save_every=10, key_err="mtmn")
+    run_stage("HTĐ 預測負載(近期)", recent_fc, handle_fc, total_deadline, save_every=25, key_err="fc")
+    run_stage("TTĐ 邊際電價(近期)", recent_pr, handle_pr, total_deadline, save_every=25, key_err="price")
+    run_stage("總裝置容量(近期)", recent_cap, handle_cap, total_deadline, save_every=10, key_err="cap")
+    save_all()
+
+    # 階段 2：剩餘時間依「快→慢」動態均分給仍有缺漏的歷史回補清單
+    hist_stages = [
+        ("TTĐ 邊際電價(歷史)", hist_pr, handle_pr, 25, "price"),
+        ("總裝置容量(歷史)", hist_cap, handle_cap, 10, "cap"),
+        ("屋頂光電 MTMN / NLTT 週(歷史)", hist_weeks, handle_week, 10, "mtmn"),
+        ("NLTT 每日(歷史)", hist_nltt, handle_nltt, 20, "nltt"),
+        ("HTĐ 預測負載(歷史)", hist_fc, handle_fc, 25, "fc"),
+    ]
+    active_hist = [s for s in hist_stages if s[1]]
+    if active_hist:
+        print(f"[階段 2] 歷史回補（共 {len(active_hist)} 個資料集待補）…", flush=True)
+        for idx, (label, items, handler, save_every, key_err) in enumerate(active_hist):
+            rem = total_deadline - time.time()
+            if rem <= 10:
+                print("  已達總時間上限，結束歷史回補。", flush=True)
                 break
-        time.sleep(args.sleep)
+            alloc = rem / (len(active_hist) - idx)
+            stage_deadline = time.time() + alloc
+            print(f"  [回補 {idx + 1}/{len(active_hist)}] {label}：待補 {len(items)} 筆（配額 {alloc / 60:.1f} 分鐘）…", flush=True)
+            run_stage(label, items, handler, stage_deadline, save_every=save_every, key_err=key_err)
 
     save_all()
     print(
