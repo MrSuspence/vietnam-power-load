@@ -1,8 +1,8 @@
 {
  "nguon": "https://www.nsmo.vn/dashboard/tonghop",
- "updated_at_vn": "2026-12-28T12:08+07:00",
+ "updated_at_vn": "2026-12-28T14:34+07:00",
  "nltt_daily.csv": {
-  "so_ngay": 265,
+  "so_ngay": 315,
   "ngay_dau": "2026-01-01",
   "ngay_cuoi": "2026-12-27"
  },
@@ -22,8 +22,18 @@
   "ngay_cuoi": "2026-12-28"
  },
  "capacity_daily.csv": {
-  "so_ngay": 30,
-  "ngay_dau": "2026-11-29",
+  "so_ngay": 356,
+  "ngay_dau": "2026-01-01",
   "ngay_cuoi": "2026-12-28"
+ },
+ "htd_dispatch_daily.csv": {
+  "so_ngay": 59,
+  "ngay_dau": "2026-10-30",
+  "ngay_cuoi": "2026-12-27"
+ },
+ "htd_ops_daily.csv": {
+  "so_ngay": 286,
+  "ngay_dau": "2026-03-16",
+  "ngay_cuoi": "2026-12-27"
  }
 }
