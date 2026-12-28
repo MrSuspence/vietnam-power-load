@@ -79,16 +79,24 @@ WARNED = set()
 socket.setdefaulttimeout(25)
 
 
-def get_json(url, retries=2):
+def get_json(url, retries=6):
     last = None
+    transient_tokens = ("407", "Tunnel", "Proxy", "429", "502", "503", "504", "timed out")
     for i in range(retries):
         try:
             req = urllib.request.Request(url, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=20) as r:
                 return json.loads(r.read().decode("utf-8"))
-        except Exception as e:  # 網路不穩、5xx 等錯誤
+        except Exception as e:  # 網路不穩、proxy 407、5xx 等錯誤
             last = e
-            time.sleep(2 * (i + 1))
+            if i < retries - 1:
+                msg = str(e)
+                if any(tok in msg for tok in transient_tokens):
+                    wait = min(30, 5 * (2 ** i))
+                    print(f"  [重試 {i + 1}/{retries - 1}] {url} 暫時性錯誤，{wait} 秒後重試：{msg}", flush=True)
+                else:
+                    wait = 2 * (i + 1)
+                time.sleep(wait)
     raise RuntimeError(f"{url}: {last}")
 
 
