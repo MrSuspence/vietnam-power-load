@@ -691,7 +691,7 @@ def main():
     ap.add_argument("--cap-backfill-days", type=int, default=int(os.environ.get("CAP_BACKFILL_DAYS", "0")),
                     help="裝置容量表回補天數（0 表示跟隨 --from / NSMO_START）")
     ap.add_argument("--sleep", type=float, default=0.5)
-    ap.add_argument("--budget-min", type=float, default=float(os.environ.get("EXTRA_BUDGET_MIN", "60")))
+    ap.add_argument("--budget-min", type=float, default=float(os.environ.get("EXTRA_BUDGET_MIN", "90")))
     args = ap.parse_args()
 
     t0 = time.time()
@@ -737,12 +737,15 @@ def main():
 
     def run_stage(label, items, handler, deadline, save_every=20, key_err=None):
         if not items:
-            return
+            return [], False
         streak = 0
         ran = 0
+        leftover = []
+        aborted = False
         for i, item in enumerate(items, 1):
             if time.time() >= deadline:
-                print(f"  {label} 已達本階段時間上限，保留進度。", flush=True)
+                leftover = list(items[i - 1:])
+                print(f"  {label} 已達本階段時間上限，保留進度（尚餘 {len(leftover)} 筆）。", flush=True)
                 break
             ran += 1
             try:
@@ -753,6 +756,8 @@ def main():
                 errors.append(f"{key_err} {tag}: {e}")
                 streak += 1
                 if streak >= 5:
+                    aborted = True
+                    leftover = []
                     save_all()
                     print(f"  {label} 連續失敗 5 次，中止此段。", flush=True)
                     break
@@ -762,6 +767,7 @@ def main():
             time.sleep(args.sleep)
         if ran:
             save_all()
+        return leftover, aborted
 
     def handle_nltt(d):
         row = fetch_nltt_day(d)
@@ -882,27 +888,30 @@ def main():
             recent_weeks.append((ws, we, True, True))
     recent_weeks.sort(key=lambda item: -item[0].toordinal())
 
+    done_week_keys = set()
+
     def compute_hist_weeks():
         out = []
         for ws in week_starts_between(d_start, d1):
             we = ws + timedelta(days=6)
+            start_chk = max(ws, d_start)
             end_chk = min(we, d1)
-            if (d1 - we).days <= 7:
+            if (d1 - we).days <= 7 or start_chk > end_chk:
                 continue
             missing_mtmn = any(
-                (ws + timedelta(days=j)).isoformat() not in mtmn_data
-                or len(mtmn_data[(ws + timedelta(days=j)).isoformat()]) < 48
-                for j in range((end_chk - ws).days + 1)
+                (start_chk + timedelta(days=j)).isoformat() not in mtmn_data
+                or len(mtmn_data[(start_chk + timedelta(days=j)).isoformat()]) < 48
+                for j in range((end_chk - start_chk).days + 1)
             )
             missing_wk = any(
-                (ws + timedelta(days=j)).isoformat() in nltt_data
+                (start_chk + timedelta(days=j)).isoformat() in nltt_data
                 and (
-                    nltt_data[(ws + timedelta(days=j)).isoformat()][0].get("nltt_all_pmax_MW") in ("", None)
-                    or nltt_data[(ws + timedelta(days=j)).isoformat()][0].get("rooftop_gen_gwh") in ("", None)
+                    nltt_data[(start_chk + timedelta(days=j)).isoformat()][0].get("nltt_all_pmax_MW") in ("", None)
+                    or nltt_data[(start_chk + timedelta(days=j)).isoformat()][0].get("rooftop_gen_gwh") in ("", None)
                 )
-                for j in range((end_chk - ws).days + 1)
+                for j in range((end_chk - start_chk).days + 1)
             )
-            if missing_mtmn or missing_wk:
+            if (missing_mtmn or missing_wk) and (ws, missing_mtmn, missing_wk) not in done_week_keys:
                 out.append((ws, we, missing_mtmn, missing_wk))
         out.sort(key=lambda item: -item[0].toordinal())
         return out
@@ -974,25 +983,34 @@ def main():
     run_stage("HTĐ 日運轉參數摘要(近期)", recent_htd_ops, handle_htd_ops, total_deadline, save_every=10, key_err="htd_ops")
     save_all()
 
-    # 階段 2：剩餘時間動態均分給仍有缺漏的歷史回補清單
+    # 階段 2：剩餘時間依「待補筆數 × 請求權重」按比例分配配額，並支援多輪滾動將未用完時間回填給未完成清單
     # 注意：NLTT 每日(歷史) 排在 週資料(歷史) 之前，並動態重算週清單，確保當次新抓的 NLTT 日期立刻補上屋頂發電端與含屋頂 Pmax。
+    nltt_stage = ["NLTT 每日(歷史)", list(hist_nltt), handle_nltt, 20, "nltt", 2]
     hist_stages = [
-        ("TTĐ 邊際電價(歷史)", hist_pr, handle_pr, 25, "price"),
-        ("NLTT 每日(歷史)", hist_nltt, handle_nltt, 20, "nltt"),
-        ("屋頂光電 MTMN / NLTT 週(歷史)", compute_hist_weeks, handle_week, 10, "mtmn"),
-        ("HTĐ 預測負載(歷史)", hist_fc, handle_fc, 25, "fc"),
-        ("總裝置容量(歷史)", hist_cap, handle_cap, 20, "cap"),
-        ("HTĐ 實際尖離峰調度(歷史)", hist_htd_act, handle_htd_act, 20, "htd_act"),
-        ("HTĐ 日運轉參數摘要(歷史)", hist_htd_ops, handle_htd_ops, 20, "htd_ops"),
+        ["TTĐ 邊際電價(歷史)", list(hist_pr), handle_pr, 25, "price", 1],
+        nltt_stage,
+        ["屋頂光電 MTMN / NLTT 週(歷史)", compute_hist_weeks, handle_week, 10, "mtmn", 2],
+        ["HTĐ 預測負載(歷史)", list(hist_fc), handle_fc, 25, "fc", 1],
+        ["總裝置容量(歷史)", list(hist_cap), handle_cap, 20, "cap", 1],
+        ["HTĐ 實際尖離峰調度(歷史)", list(hist_htd_act), handle_htd_act, 20, "htd_act", 1],
+        ["HTĐ 日運轉參數摘要(歷史)", list(hist_htd_ops), handle_htd_ops, 20, "htd_ops", 1],
     ]
-    has_hist_weeks = bool(compute_hist_weeks()) or bool(hist_nltt)
-    active_hist = [
-        s for s in hist_stages
-        if (has_hist_weeks if callable(s[1]) else bool(s[1]))
-    ]
-    if active_hist:
-        print(f"[階段 2] 歷史回補（共 {len(active_hist)} 個資料集待補）…", flush=True)
-        for idx, (label, items_or_fn, handler, save_every, key_err) in enumerate(active_hist):
+    mtmn_aborted = False
+    pass_no = 1
+    while (total_deadline - time.time()) > 15:
+        pending = [
+            s for s in hist_stages
+            if ((not mtmn_aborted and (bool(s[1]()) or bool(nltt_stage[1]))) if callable(s[1]) else bool(s[1]))
+        ]
+        if not pending:
+            break
+        made_progress = False
+        print(
+            f"[階段 2 - 第 {pass_no} 輪] 歷史回補（共 {len(pending)} 個資料集待補，剩餘 {(total_deadline - time.time()) / 60:.1f} 分鐘）…",
+            flush=True,
+        )
+        for idx, stage in enumerate(pending):
+            label, items_or_fn, handler, save_every, key_err, weight = stage
             items = items_or_fn() if callable(items_or_fn) else items_or_fn
             if not items:
                 continue
@@ -1000,10 +1018,36 @@ def main():
             if rem <= 10:
                 print("  已達總時間上限，結束歷史回補。", flush=True)
                 break
-            alloc = rem / (len(active_hist) - idx)
-            stage_deadline = time.time() + alloc
-            print(f"  [回補 {idx + 1}/{len(active_hist)}] {label}：待補 {len(items)} 筆（配額 {alloc / 60:.1f} 分鐘）…", flush=True)
-            run_stage(label, items, handler, stage_deadline, save_every=save_every, key_err=key_err)
+            my_work = len(items) * weight
+            later_work = 0
+            for s in pending[idx + 1:]:
+                if callable(s[1]):
+                    est = max(len(s[1]()), (len(nltt_stage[1]) + 6) // 7)
+                    later_work += est * s[5]
+                else:
+                    later_work += len(s[1]) * s[5]
+            total_work = my_work + later_work
+            alloc = rem if total_work <= 0 else rem * (my_work / total_work)
+            alloc = min(rem, max(60.0, alloc))
+            if later_work > 0 and rem > 120:
+                alloc = min(alloc, rem - min(60.0, rem / 2))
+            print(f"  [回補 {idx + 1}/{len(pending)}] {label}：待補 {len(items)} 筆（配額 {alloc / 60:.1f} 分鐘）…", flush=True)
+            leftover, aborted = run_stage(label, items, handler, time.time() + alloc, save_every=save_every, key_err=key_err)
+            if aborted or len(leftover) < len(items):
+                made_progress = True
+            if callable(items_or_fn):
+                if aborted:
+                    mtmn_aborted = True
+                else:
+                    leftover_set = set(leftover)
+                    for it in items:
+                        if it not in leftover_set:
+                            done_week_keys.add((it[0], it[2], it[3]))
+            else:
+                stage[1] = leftover
+        if not made_progress:
+            break
+        pass_no += 1
 
     save_all()
     print(
