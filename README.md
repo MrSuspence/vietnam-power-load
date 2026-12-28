@@ -1,69 +1,57 @@
-# 越南國家電力系統負載圖表
+# 越南國家電力系統綜合儀表板
 
-這是一個靜態網頁儀表板，用來顯示越南國家電力系統（HTĐ）的負載曲線（30 分鐘一筆，包含全國與北、中、南三個區域）及各類電源發電結構。資料擷取自越南國家電力系統與電力市場調度營運公司（[NSMO](https://www.nsmo.vn/dashboard/tonghop)），並透過 GitHub Actions 每日自動更新後部署至 GitHub Pages。
+這是一個靜態網頁儀表板（GitHub Pages），整合越南國家電力系統與電力市場調度營運公司（[NSMO](https://www.nsmo.vn/dashboard/tonghop)）綜合儀表板的全部 **15 個後端端點**，涵蓋實際負載、發電結構、再生能源（含五大配電公司屋頂型光電）、總裝置容量與尖離峰調度、預測負載及區域邊際電價。
 
 ## 專案結構
 
 ```
-.github/workflows/update.yml   每日 09:17 與 12:47（越南時間 UTC+7）排程：抓取資料 → commit → 部署網頁
-scripts/fetch_nsmo.py          抓取 NSMO 資料，自動補齊自 2026-01-01 起缺少的日期，僅使用 Python 標準函式庫
-scripts/export_excel.py        將 CSV 資料匯出為全中文 Excel（NSMO_越南電力系統運轉資料.xlsx）與中文表頭 CSV 到 EXCEL_DIR
-docs/index.html                靜態儀表板網頁（使用 D3.js v7）
-docs/data/phu_tai.csv          負載資料欄位：ngay, gio, quoc_gia_MW, bac_MW, trung_MW, nam_MW
-                               全國與分區負載皆取自 BCSX 生產報告（GetBcsxChartDataPhuTai 的
-                               "Quốc gia"、"Bắc"、"Trung"、"Nam" 四條曲線）
-docs/data/co_cau_nguon.csv     依電源類型區分的發電出力（取自 BCSX）；若 NSMO 新增尚未建欄的類型，會累加至 khac_chua_phan_loai
-docs/data/meta.json            更新時間、各檔案資料筆數與起迄日期
+.github/workflows/update.yml   每日 4 次排程（越南時間 06:17、09:17、12:47、18:17；UTC+7）：
+                               抓取資料 → commit & push → 匯出 Excel/CSV → 部署 GitHub Pages
+scripts/fetch_nsmo.py          抓取 BCSX 30 分鐘負載與 12 類電源發電結構（僅用 Python 標準函式庫）
+scripts/fetch_nsmo_extra.py    抓取其餘 13 個端點（NLTT、HTĐ、TTĐ、總裝置容量、BCSX 分布統計）
+scripts/export_excel.py        匯出全中文 Excel（NSMO_越南電力系統運轉資料.xlsx）與中文表頭 CSV 至 EXCEL_DIR
+docs/index.html                4 分頁靜態儀表板網頁（D3.js v7）
+docs/data/phu_tai.csv          BCSX 30 分鐘全國與分區負載（MW）
+docs/data/co_cau_nguon.csv     BCSX 30 分鐘發電結構（12 類電源，MW）
+docs/data/nltt_daily.csv       每日再生能源發電量（GWh）、P max（MW）、商轉裝置容量 P COD（MW）
+docs/data/mtmn_30m.csv         五大配電公司屋頂型光電 30 分鐘出力（MW）
+docs/data/htd_forecast_30m.csv HTĐ 30 分鐘預測負載（MW）
+docs/data/ttd_price_30m.csv    TTĐ 30 分鐘系統與分區邊際電價（đ/kWh）
+docs/data/capacity_daily.csv   每日總裝置容量與午間低谷／晚間尖峰預計調度出力（MW）
+docs/data/latest_snapshot.json 最新快照（電源／業主日發電占比 MWh、電廠座數、電源結構快照、HTD/TTD 表）
+docs/data/meta.json            基礎資料更新時間與起迄日期
+docs/data/meta_extra.json      擴充資料更新時間與起迄日期
 ```
 
-> 註：為保持與既有資料管線、自動化排程相容，儲存庫內的原始 `docs/data/*.csv` 欄位名稱、`meta.json` 欄位鍵值、網址查詢參數（`?ngay=`）以及呼叫 NSMO API 時比對用的越南文系列名稱皆維持原名；但透過 `export_excel.py` 輸出至 `EXCEL_DIR` 的 Excel 檔名、工作表名稱、以及兩份 CSV 副本（檔名與欄位表頭，採 UTF-8 BOM 編碼）皆已改為繁體中文。
+> 註：儲存庫內部的 `docs/data/` CSV 與 JSON 保留既有鍵值以維持管線相容；透過 `export_excel.py` 匯出至 `EXCEL_DIR` 的 Excel 檔名、工作表名稱與 CSV 副本（檔名與欄位表頭，UTF-8 with BOM）皆為繁體中文。
 
-## 常見縮寫說明
+## 四大儀表板分頁
+
+1. **負載與發電（BCSX）**：全國／分區 30 分鐘負載曲線、`Pmax–Pmin` 趨勢、逐時發電結構、每日各電源發電量、月／日彙總，以及當日電源類型／業主類型發電量占比（MWh）。
+2. **再生能源（NLTT）**：四大再生能源 KPI、每日運轉表（`P max`、`P COD`、發電量與估算容量因數）、每日／區間趨勢圖（含屋頂光電 `P max` 折線）、電廠座數分布，以及五大配電公司（`EVNHCMC`、`EVNHANOI`、`EVNCPC`、`EVNSPC`、`EVNNPC`）屋頂型光電 30 分鐘曲線。
+3. **電力系統與裝置容量（HTĐ）**：總裝置容量與午間低谷／晚間尖峰預計調度表（`TTDCongSuatHD`，支援切換歷史日期）、實際尖離峰調度對照表（`HTDCongSuatHD`）、系統電源結構快照（`GetChartNguonDien`，不含屋頂光電）、運轉參數摘要（`HTDThongSoVH`），以及預測負載 vs 實際負載 30 分鐘對照曲線。
+4. **電力市場（TTĐ）**：系統與北／中／南 30 分鐘邊際電價曲線（`đ/kWh`）、價差 KPI、每日均價／高價／低價趨勢與預計尖離峰調度參考表。
+
+## 常見縮寫與資料口徑提醒
 
 - **NSMO**：Công ty TNHH MTV Vận hành hệ thống điện và thị trường điện Quốc gia（越南國家電力系統與電力市場調度營運公司）
 - **HTĐ**（Hệ thống điện）：電力系統
 - **TTĐ**（Thị trường điện）：電力市場
 - **BCSX**（Báo cáo sản xuất）：生產報告
 - **NLTT**（Năng lượng tái tạo）：再生能源
-- **ĐMT / ĐMTMN**：太陽光電／屋頂型太陽光電（Điện mặt trời / Điện mặt trời mái nhà）
+- **ĐMT / ĐMTMN**：太陽光電／屋頂型太陽光電
+- **P COD**：已商轉裝置容量（MW；NLTT 日表不含屋頂型光電）
+- **單位勘誤**：NSMO 原始網頁將 BCSX 兩張發電占比圓餅圖（依類型／依業主）標示為 `tr.kWh`，經比對 API 實際回傳值為**當日 MWh**（`1,000 MWh = 1 GWh`），本儀表板已更正為 `MWh`。
+- **日期偏移防呆**：NSMO 後端 `/HTDCongSuatHD` 與 `/HTDThongSoVH` 回傳的實際為 `D-1` 報表；`/TTDCongSuatHD` 在歷史日期查詢上曾出現偏移 1 天現象，故 `fetch_nsmo_extra.py` 會直接解析 HTML 標題內的日期儲存。
 
-## 部署至 GitHub Pages（只需設定一次，約 10 分鐘）
+## 使用與手動執行
 
-1. 登入 GitHub，點選 **New repository**，輸入名稱（例如 `phu-tai-htd`），選擇 **Public**，按下 **Create repository**。
-2. 在新建的儲存庫中點選 **uploading an existing file**，拖曳並上傳本資料夾內的**全部內容**（含 `.github` 資料夾），按下 **Commit changes**。
-   - 請確認儲存庫內有 `.github/workflows/update.yml`（Windows 有時會略過以 `.` 開頭的資料夾）。若缺少，請點選 **Add file → Create new file**，輸入檔名 `.github/workflows/update.yml` 並貼上檔案內容。
-3. 前往 **Settings → Pages → Build and deployment → Source**：選擇 **GitHub Actions**。
-4. 前往 **Settings → Actions → General → Workflow permissions**：選擇 **Read and write permissions**，按下 **Save**。
-5. 進入 **Actions** 分頁，選擇 **更新 NSMO 負載資料**，按下 **Run workflow**。首次執行會從 `2026-01-01` 開始補齊資料，約需 5–10 分鐘。
-6. 執行完成後，網頁網址為 `https://<帳號名稱>.github.io/<儲存庫名稱>/`（也會顯示在執行紀錄的 **deploy** 步驟中）。
-
-設定完成後，workflow 會每日自動執行。`12:47` 的排程用於補抓：若上午 NSMO 尚未公布前一天的完整資料，中午會再嘗試一次。
-
-## 使用方式
-
-- 切換日期：使用日期選擇器、前後按鈕 `‹ ›`、點擊 `Pmax – Pmin` 趨勢圖，或點擊「每日彙總」表格中的任一列。
-- 直接開啟指定日期：`.../?ngay=2026-10-21`。
-- 下載原始 CSV 資料：`.../data/phu_tai.csv`、`.../data/co_cau_nguon.csv`。
-
-## 當 workflow 執行失敗時
-
-GitHub 會在執行失敗時寄送通知信，常見原因如下：
-
-- **NSMO 封鎖海外伺服器連線**（GitHub Actions 託管機器位於美國／歐洲）。解決方式：改在越南可連線的電腦上執行腳本後推送資料：
+- 網址查詢參數：支援 `?tab=bcsx|nltt|htd|ttd` 與 `?ngay=YYYY-MM-DD`。
+- 本機或越南 runner 手動補抓：
   ```
   python scripts/fetch_nsmo.py
+  python scripts/fetch_nsmo_extra.py --from 2026-01-01 --cap-backfill-days 30
+  python scripts/export_excel.py
   ```
-  接著將更新後的 `docs/data/` 上傳回儲存庫（或執行 `git push`）。若此限制長期存在，建議在越南境內的電腦安裝 **self-hosted runner**（Settings → Actions → Runners），並在 `.github/workflows/update.yml` 中使用 `runs-on: self-hosted`（目前本專案的 `fetch` 工作已設定為 `self-hosted`）。
-- **NSMO 變更網站結構或 API 端點。** 本腳本目前呼叫綜合儀表板背後的兩個內部端點（並非公開 API）：
-  - `/Dashboard/GetBcsxChartDataPhuTai?ngay=dd/mm/yyyy`：全國與分區負載（BCSX）
-  - `/Dashboard/GetBcsxChartDataCongSuatTheoLoaiHinh?ngay=dd/mm/yyyy`：依電源類型之發電結構（BCSX）
-
-  若端點路徑或回傳格式異動，需同步修改 `scripts/fetch_nsmo.py`。
-
-## 資料說明
-
-- **時間欄位（`gio`）**：代表該 30 分鐘區間的結束時刻；`24:00` 為當天最後一個區間（23:30–24:00）。
-- **計算指標**：`Ptb` 為 48 個區間的平均值；日用電量 `A = ΣP × 0.5 h`（GWh）。以上為依圖表數據重新計算的數值，並非 NSMO 官方正式公布的結算數字。
-- **區域加總誤差**：分區資料與全國資料可能來自不同的統計序列，因此北、中、南三區加總與全國總值之間可能會有微小差異。
-- **補抓更早歷史資料**（API 至少保有 2025 年起的資料）：可執行 `python scripts/fetch_nsmo.py --from 2025-01-01`，或調整環境變數 `NSMO_START`。
-- **對外公開使用**：請務必註明資料來源為 NSMO；儀表板頁尾已內建來源標註。
+- 若 GitHub Actions 出現 NSMO 無法連線，請確認位於越南境內的 Windows `self-hosted` runner 正常上線且可存取 `https://www.nsmo.vn`。
+- 公開引用請標明資料來源為 NSMO；網頁頁尾已附來源標註。

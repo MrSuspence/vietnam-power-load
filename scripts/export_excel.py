@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """
-將 NSMO 資料（docs/data/*.csv）匯出為一份全中文 Excel 檔案，並一併匯出兩份中文檔名與中文表頭的 CSV
+將 NSMO 資料（docs/data/*.csv）匯出為一份全中文 Excel 檔案，並一併匯出中文檔名與中文表頭的 CSV
 （UTF-8 with BOM，Excel 直接開啟不會亂碼）到 EXCEL_DIR 資料夾。僅使用 Python 標準函式庫（>= 3.8），
 不需安裝 openpyxl。
 
     set EXCEL_DIR=D:\\OneDrive\\...\\NSMO_Export
     python scripts/export_excel.py
 
-工作表：使用說明、每日彙總、每月彙總、30分鐘負載、30分鐘發電結構。
+工作表（有資料時自動加入）：
+  使用說明、每日彙總、每月彙總、30分鐘負載、30分鐘發電結構、
+  總裝置容量與調度、再生能源每日、屋頂光電_30分鐘、預測負載_30分鐘、邊際電價_30分鐘。
 """
 import csv
 import json
@@ -25,8 +27,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "docs", "data")
 OUT_DIR = os.environ.get("EXCEL_DIR", "").strip().strip('"')
 OUT_NAME = os.environ.get("EXCEL_NAME", "NSMO_越南電力系統運轉資料.xlsx")
-CSV_PT_NAME = os.environ.get("CSV_PT_NAME", "NSMO_30分鐘負載.csv")
-CSV_CC_NAME = os.environ.get("CSV_CC_NAME", "NSMO_30分鐘發電結構.csv")
 VN_TZ = timezone(timedelta(hours=7))
 
 NGUON = OrderedDict([
@@ -38,6 +38,12 @@ NGUON = OrderedDict([
 ])
 NLTT = ["sinh_khoi", "dien_gio", "mt_farm", "mt_mai_nha"]
 THU = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
+CAP_LABELS = {
+    "total": "全國合計", "hydro": "水力發電", "coal": "燃煤發電", "gas": "燃氣發電",
+    "oil": "燃油發電", "biomass": "生質能", "solar_farm": "地面型光電", "wind": "風力發電",
+    "solar_rooftop": "屋頂型光電", "other": "其他",
+}
+MTMN_UTILS = ["EVNHCMC", "EVNHANOI", "EVNCPC", "EVNSPC", "EVNNPC"]
 
 # 儲存格樣式（對應 styles.xml 索引）
 S_HDR, S_DATE, S_INT, S_DEC, S_PCT, S_TXT, S_TITLE = 1, 2, 3, 4, 5, 6, 7
@@ -121,7 +127,6 @@ STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 
 def write_xlsx(path, sheets):
-    """sheets：(工作表名稱, xml) 串列。"""
     n = len(sheets)
     ct = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -140,10 +145,7 @@ def write_xlsx(path, sheets):
           '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
           'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
           + "".join(f'<sheet name="{escape(nm)}" sheetId="{i}" r:id="rId{i}"/>' for i, (nm, _) in enumerate(sheets, 1))
-          + "</sheets>"
-          + "".join(f'<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="{i}" hidden="1"/></definedNames>'
-                    for i in [])
-          + "</workbook>")
+          + "</sheets></workbook>")
     wbrels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
               '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
               + "".join(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>'
@@ -176,14 +178,19 @@ def num(x):
         return None
 
 
+def rng(rs):
+    ds = sorted({r["ngay"] for r in rs if r.get("ngay")})
+    return f"{date.fromisoformat(ds[0]):%Y/%m/%d} – {date.fromisoformat(ds[-1]):%Y/%m/%d}（{len(ds)} 天）" if ds else "尚無資料"
+
+
 def build():
     pt = read_csv("phu_tai.csv")
     cc = read_csv("co_cau_nguon.csv")
-    try:
-        with open(os.path.join(DATA, "meta.json"), encoding="utf-8") as f:
-            meta = json.load(f)
-    except Exception:
-        meta = {}
+    nltt = read_csv("nltt_daily.csv")
+    mtmn = read_csv("mtmn_30m.csv")
+    fc = read_csv("htd_forecast_30m.csv")
+    pr = read_csv("ttd_price_30m.csv")
+    cap = read_csv("capacity_daily.csv")
 
     pt_day = defaultdict(list)
     for r in pt:
@@ -253,12 +260,11 @@ def build():
                (sum(o["a"] for o in p) if p else None, S_DEC)]
         tot = sum(o["g_tot"] for o in c) if c else None
         row += [(sum(o["g_" + k] for o in c) if c else None, S_DEC) for k in NGUON]
-        row += [(tot, S_DEC),
-                ((sum(o["g_" + k] for o in c for k in NLTT) / tot) if tot else None, S_PCT)]
+        row += [(tot, S_DEC), ((sum(o["g_" + k] for o in c for k in NLTT) / tot) if tot else None, S_PCT)]
         rows.append(row)
     sh_month = sheet_xml(rows, [10, 8, 11, 12, 9, 11, 12, 11, 12] + [11] * len(NGUON) + [12, 11])
 
-    # ---- 30 分鐘原始資料
+    # ---- 30 分鐘負載與發電結構
     hdr = ["日期", "時間", "全國 (MW)", "北部 (MW)", "中部 (MW)", "南部 (MW)"]
     rows = [[(h, S_HDR) for h in hdr]]
     for r in pt:
@@ -272,11 +278,70 @@ def build():
         rows.append([(excel_date(r["ngay"]), S_DATE), (r["gio"], S_TXT)] + [(num(r.get(k)), S_DEC) for k in NGUON])
     sh_cc = sheet_xml(rows, [12, 7] + [12] * len(NGUON))
 
+    sheets = []
+    extra_sheets = []
+
+    # ---- 總裝置容量與預計調度
+    if cap:
+        hdr = ["日期", "電源類型", "總裝置容量 (MW)", "午間低谷預計調度 (MW)", "晚間尖峰預計調度 (MW)"]
+        rows = [[(h, S_HDR) for h in hdr]]
+        for r in cap:
+            rows.append([
+                (excel_date(r["ngay"]), S_DATE),
+                (CAP_LABELS.get(r["loai"], r["loai"]), S_TXT),
+                (num(r.get("installed_MW")), S_DEC),
+                (num(r.get("midday_MW")), S_DEC),
+                (num(r.get("evening_MW")), S_DEC),
+            ])
+        extra_sheets.append(("總裝置容量與調度", sheet_xml(rows, [12, 16, 18, 22, 22])))
+
+    # ---- 再生能源每日
+    if nltt:
+        hdr = [
+            "日期", "地面光電 (GWh)", "風力發電 (GWh)", "屋頂光電-商轉 (GWh)", "屋頂光電-發電端 (GWh)",
+            "生質能 (GWh)", "地面光電 Pmax (MW)", "地面光電 P COD (MW)", "風電 Pmax (MW)",
+            "風電 P COD (MW)", "生質能 Pmax (MW)", "生質能 P COD (MW)", "不含屋頂 Pmax (MW)",
+            "不含屋頂 P COD (MW)", "不含屋頂總發電量 (MWh)", "含屋頂 Pmax (MW)",
+        ]
+        keys = [
+            "solar_gwh", "wind_gwh", "rooftop_comm_gwh", "rooftop_gen_gwh", "biomass_gwh",
+            "solar_max_MW", "solar_cod_MW", "wind_max_MW", "wind_cod_MW", "biomass_max_MW",
+            "biomass_cod_MW", "total_max_MW", "total_cod_MW", "total_gen_mwh", "nltt_all_pmax_MW",
+        ]
+        rows = [[(h, S_HDR) for h in hdr]]
+        for r in nltt:
+            rows.append([(excel_date(r["ngay"]), S_DATE)] + [(num(r.get(k)), S_DEC) for k in keys])
+        extra_sheets.append(("再生能源每日", sheet_xml(rows, [12] + [16] * len(keys))))
+
+    # ---- 屋頂光電 30 分鐘
+    if mtmn:
+        hdr = ["日期", "時間"] + [f"{u} (MW)" for u in MTMN_UTILS]
+        rows = [[(h, S_HDR) for h in hdr]]
+        for r in mtmn:
+            rows.append([(excel_date(r["ngay"]), S_DATE), (r["gio"], S_TXT)] + [(num(r.get(u)), S_DEC) for u in MTMN_UTILS])
+        extra_sheets.append(("屋頂光電_30分鐘", sheet_xml(rows, [12, 7] + [14] * len(MTMN_UTILS))))
+
+    # ---- HTĐ 預測負載 30 分鐘
+    if fc:
+        hdr = ["日期", "時間", "系統預測 (MW)", "北部預測 (MW)", "中部預測 (MW)", "南部預測 (MW)"]
+        rows = [[(h, S_HDR) for h in hdr]]
+        for r in fc:
+            rows.append([(excel_date(r["ngay"]), S_DATE), (r["gio"], S_TXT)] +
+                        [(num(r.get(k)), S_DEC) for k in ("ht_MW", "mb_MW", "mt_MW", "mn_MW")])
+        extra_sheets.append(("預測負載_30分鐘", sheet_xml(rows, [12, 7, 14, 14, 14, 14])))
+
+    # ---- TTĐ 邊際電價 30 分鐘
+    if pr:
+        hdr = ["日期", "時間", "系統 (đ/kWh)", "北部 (đ/kWh)", "中部 (đ/kWh)", "南部 (đ/kWh)"]
+        rows = [[(h, S_HDR) for h in hdr]]
+        for r in pr:
+            rows.append([(excel_date(r["ngay"]), S_DATE), (r["gio"], S_TXT)] +
+                        [(num(r.get(k)), S_DEC) for k in ("ht_vnd_kwh", "mb_vnd_kwh", "mt_vnd_kwh", "mn_vnd_kwh")])
+        extra_sheets.append(("邊際電價_30分鐘", sheet_xml(rows, [12, 7, 14, 14, 14, 14])))
+
     # ---- 說明頁
     now = datetime.now(VN_TZ).strftime("%Y/%m/%d %H:%M")
-    def rng(rs):
-        ds = sorted({r["ngay"] for r in rs})
-        return f"{date.fromisoformat(ds[0]):%Y/%m/%d} – {date.fromisoformat(ds[-1]):%Y/%m/%d}（{len(ds)} 天）" if ds else "尚無資料"
+    sheet_names = ["使用說明", "每日彙總", "每月彙總", "30分鐘負載", "30分鐘發電結構"] + [nm for nm, _ in extra_sheets]
     info = [
         [("越南國家電力系統運轉資料 – NSMO", S_TITLE)],
         [],
@@ -284,33 +349,47 @@ def build():
         [("更新時間（越南 UTC+7）", S_TXT), (now, S_TXT)],
         [("30 分鐘負載資料", S_TXT), (rng(pt), S_TXT)],
         [("30 分鐘發電結構資料", S_TXT), (rng(cc), S_TXT)],
+        [("總裝置容量與調度", S_TXT), (rng(cap), S_TXT)],
+        [("再生能源每日資料", S_TXT), (rng(nltt), S_TXT)],
+        [("屋頂光電 30 分鐘", S_TXT), (rng(mtmn), S_TXT)],
+        [("預測負載 30 分鐘", S_TXT), (rng(fc), S_TXT)],
+        [("邊際電價 30 分鐘", S_TXT), (rng(pr), S_TXT)],
         [("網頁儀表板", S_TXT), ("https://mrsuspence.github.io/vietnam-power-load/", S_TXT)],
         [],
         [("說明與工作表對應", S_TXT)],
-        [("", 0), ("工作表：使用說明、每日彙總、每月彙總、30分鐘負載、30分鐘發電結構。", S_TXT)],
-        [("", 0), ("本檔案每日會自動覆寫（越南時間約 09:17、12:47／台灣時間約 10:17、13:47）。請勿直接修改此檔案或新增工作表；若需製作報表，請另建檔案並以連結／Power Query 引用本檔。", S_TXT)],
+        [("", 0), ("工作表：" + "、".join(sheet_names) + "。", S_TXT)],
+        [("", 0), ("本檔案每日會自動覆寫（越南時間約 06:17、09:17、12:47、18:17／台灣時間約 07:17、10:17、13:47、19:17）。請勿直接修改此檔案；若需製作報表，請另建檔案並以連結／Power Query 引用本檔。", S_TXT)],
         [("", 0), ("時間欄位為 30 分鐘區間的結束時刻；24:00 代表當天最後一個區間（23:30–24:00）。", S_TXT)],
         [("", 0), ("Ptb 為 48 個區間平均值；A = ΣP × 0.5 h；各電源發電量由 30 分鐘出力積分計算（地面型光電夜間負值以 0 計）。", S_TXT)],
-        [("", 0), ("再生能源 = 生質能 + 風力發電 + 地面型光電 + 屋頂型光電。", S_TXT)],
+        [("", 0), ("再生能源 = 生質能 + 風力發電 + 地面型光電 + 屋頂型光電；P COD 為商轉裝置容量（不含屋頂光電）。", S_TXT)],
+        [("", 0), ("註：NSMO 網頁端 BCSX 圓餅圖顯示單位誤標為 tr.kWh，經比對 API 實際回傳數值為當日 MWh（1,000 MWh = 1 GWh）。", S_TXT)],
         [("", 0), ("分區資料與全國資料來自 NSMO 兩個不同報表／序列，因此北、中、南三區加總與全國總值可能存在微小誤差。", S_TXT)],
     ]
-    sh_info = sheet_xml(info, [22, 110], freeze=False, autofilter=False)
+    sh_info = sheet_xml(info, [22, 115], freeze=False, autofilter=False)
 
-    return [("使用說明", sh_info), ("每日彙總", sh_day), ("每月彙總", sh_month),
-            ("30分鐘負載", sh_pt), ("30分鐘發電結構", sh_cc)]
+    sheets = [("使用說明", sh_info), ("每日彙總", sh_day), ("每月彙總", sh_month),
+              ("30分鐘負載", sh_pt), ("30分鐘發電結構", sh_cc)] + extra_sheets
+    return sheets
 
 
-def write_translated_csv(src_name, dst_path, col_map):
+def write_translated_csv(src_name, dst_path, col_map, value_transforms=None):
     """讀取 docs/data 內的原始 CSV，轉成中文表頭（UTF-8 with BOM）寫到暫存檔後再覆寫至目的路徑。"""
     rows = read_csv(src_name)
     if not rows:
         return True
+    value_transforms = value_transforms or {}
     tmp = os.path.join(tempfile.gettempdir(), os.path.basename(dst_path))
     with open(tmp, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow([label for _, label in col_map])
         for r in rows:
-            w.writerow([r.get(k, "") for k, _ in col_map])
+            out_row = []
+            for k, _ in col_map:
+                v = r.get(k, "")
+                if k in value_transforms:
+                    v = value_transforms[k](v)
+                out_row.append(v)
+            w.writerow(out_row)
     return place(tmp, dst_path)
 
 
@@ -342,13 +421,42 @@ def main():
     tmp = os.path.join(tempfile.gettempdir(), OUT_NAME)
     write_xlsx(tmp, sheets)
     ok = place(tmp, os.path.join(OUT_DIR, OUT_NAME))
-    pt_map = [
-        ("ngay", "日期"), ("gio", "時間"), ("quoc_gia_MW", "全國 (MW)"),
-        ("bac_MW", "北部 (MW)"), ("trung_MW", "中部 (MW)"), ("nam_MW", "南部 (MW)"),
+
+    exports = [
+        ("phu_tai.csv", "NSMO_30分鐘負載.csv", [
+            ("ngay", "日期"), ("gio", "時間"), ("quoc_gia_MW", "全國 (MW)"),
+            ("bac_MW", "北部 (MW)"), ("trung_MW", "中部 (MW)"), ("nam_MW", "南部 (MW)"),
+        ], None),
+        ("co_cau_nguon.csv", "NSMO_30分鐘發電結構.csv",
+         [("ngay", "日期"), ("gio", "時間")] + [(k, f"{v} (MW)") for k, v in NGUON.items()], None),
+        ("capacity_daily.csv", "NSMO_總裝置容量與調度.csv", [
+            ("ngay", "日期"), ("loai", "電源類型"), ("installed_MW", "總裝置容量 (MW)"),
+            ("midday_MW", "午間低谷預計調度 (MW)"), ("evening_MW", "晚間尖峰預計調度 (MW)"),
+        ], {"loai": lambda v: CAP_LABELS.get(v, v)}),
+        ("nltt_daily.csv", "NSMO_再生能源每日.csv", [
+            ("ngay", "日期"), ("solar_gwh", "地面光電 (GWh)"), ("wind_gwh", "風力發電 (GWh)"),
+            ("rooftop_comm_gwh", "屋頂光電-商轉 (GWh)"), ("rooftop_gen_gwh", "屋頂光電-發電端 (GWh)"),
+            ("biomass_gwh", "生質能 (GWh)"), ("solar_max_MW", "地面光電 Pmax (MW)"),
+            ("solar_cod_MW", "地面光電 P COD (MW)"), ("wind_max_MW", "風電 Pmax (MW)"),
+            ("wind_cod_MW", "風電 P COD (MW)"), ("biomass_max_MW", "生質能 Pmax (MW)"),
+            ("biomass_cod_MW", "生質能 P COD (MW)"), ("total_max_MW", "不含屋頂 Pmax (MW)"),
+            ("total_cod_MW", "不含屋頂 P COD (MW)"), ("total_gen_mwh", "不含屋頂總發電量 (MWh)"),
+            ("nltt_all_pmax_MW", "含屋頂 Pmax (MW)"),
+        ], None),
+        ("mtmn_30m.csv", "NSMO_屋頂光電_30分鐘.csv",
+         [("ngay", "日期"), ("gio", "時間")] + [(u, f"{u} (MW)") for u in MTMN_UTILS], None),
+        ("htd_forecast_30m.csv", "NSMO_預測負載_30分鐘.csv", [
+            ("ngay", "日期"), ("gio", "時間"), ("ht_MW", "系統預測 (MW)"),
+            ("mb_MW", "北部預測 (MW)"), ("mt_MW", "中部預測 (MW)"), ("mn_MW", "南部預測 (MW)"),
+        ], None),
+        ("ttd_price_30m.csv", "NSMO_邊際電價_30分鐘.csv", [
+            ("ngay", "日期"), ("gio", "時間"), ("ht_vnd_kwh", "系統 (đ/kWh)"),
+            ("mb_vnd_kwh", "北部 (đ/kWh)"), ("mt_vnd_kwh", "中部 (đ/kWh)"), ("mn_vnd_kwh", "南部 (đ/kWh)"),
+        ], None),
     ]
-    cc_map = [("ngay", "日期"), ("gio", "時間")] + [(k, f"{v} (MW)") for k, v in NGUON.items()]
-    ok = write_translated_csv("phu_tai.csv", os.path.join(OUT_DIR, CSV_PT_NAME), pt_map) and ok
-    ok = write_translated_csv("co_cau_nguon.csv", os.path.join(OUT_DIR, CSV_CC_NAME), cc_map) and ok
+    for src, dst_name, cmap, transforms in exports:
+        ok = write_translated_csv(src, os.path.join(OUT_DIR, dst_name), cmap, transforms) and ok
+
     print(("已寫入" if ok else "寫入失敗（檔案可能正被開啟）") + f"：{OUT_DIR}")
     if not ok:
         sys.exit(1)
