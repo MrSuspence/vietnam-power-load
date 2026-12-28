@@ -30,7 +30,7 @@ jobs:
   fetch:
     if: github.event_name != 'push'
     runs-on: self-hosted
-    timeout-minutes: 60
+    timeout-minutes: 120
     defaults:
       run:
         shell: powershell
