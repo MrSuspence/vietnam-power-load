@@ -1,21 +1,21 @@
 {
- "updated_at_vn": "2026-12-28T21:54+07:00",
- "d1": "2026-12-27",
- "d0": "2026-12-28",
+ "updated_at_vn": "2026-12-29T04:31+07:00",
+ "d1": "2026-12-28",
+ "d0": "2026-12-29",
  "nltt_week": [
-  "2026-12-21",
-  "2026-12-27"
+  "2026-12-28",
+  "2027-01-03"
  ],
  "bcsx_by_type_mwh": [
   {
    "key": "hydro",
    "label": "水力發電",
-   "value": 87383.6
+   "value": 0.0
   },
   {
    "key": "coal",
    "label": "燃煤發電",
-   "value": 497521.15
+   "value": 0.0
   },
   {
    "key": "oil_do",
@@ -30,7 +30,7 @@
   {
    "key": "gas",
    "label": "燃氣渦輪",
-   "value": 89977.71
+   "value": 0.0
   },
   {
    "key": "gas_oil",
@@ -40,74 +40,74 @@
   {
    "key": "solar",
    "label": "太陽光電",
-   "value": 46604.4
+   "value": 0.0
   },
   {
    "key": "wind",
    "label": "風力發電",
-   "value": 111674.64
+   "value": 0.0
   },
   {
    "key": "biomass",
    "label": "生質能",
-   "value": 4693.21
+   "value": 0.0
   },
   {
    "key": "rooftop",
    "label": "屋頂型光電",
-   "value": 40352.65
+   "value": 0.0
   }
  ],
  "bcsx_by_owner_mwh": [
   {
    "key": "evn",
    "label": "EVN（越南電力集團）",
-   "value": 30708.89
+   "value": 0.0
   },
   {
    "key": "evngenco1",
    "label": "EVNGENCO 1",
-   "value": 92912.5
+   "value": 0.0
   },
   {
    "key": "evngenco2",
    "label": "EVNGENCO 2",
-   "value": 28022.25
+   "value": 0.0
   },
   {
    "key": "evngenco3",
    "label": "EVNGENCO 3",
-   "value": 114239.57
+   "value": 0.0
   },
   {
    "key": "pvn",
    "label": "PVN（越南油氣）",
-   "value": 66470.29
+   "value": 0.0
   },
   {
    "key": "tkv",
    "label": "TKV（煤炭礦產）",
-   "value": 31129.72
+   "value": 0.0
   },
   {
    "key": "bot",
    "label": "BOT（民營電廠）",
-   "value": 148290.02
+   "value": 0.0
   },
   {
    "key": "jsc",
    "label": "JSC（股份公司）",
-   "value": 53373.79
+   "value": 0.0
   },
   {
    "key": "import",
    "label": "進口電力",
-   "value": 2940.88
+   "value": 0.0
   },
   {
    "key": "other",
    "label": "其他",
-   "value": 13384.97
+   "value": 0.0
   }
  ],
  "nltt_plant_counts": [
