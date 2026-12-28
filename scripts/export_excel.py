@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """
-將 NSMO 資料（docs/data/*.csv）匯出為一份 Excel 檔案，並一併複製兩份 CSV 到 EXCEL_DIR 資料夾
-（例如已同步到本機的部門 OneDrive 資料夾）。僅使用 Python 標準函式庫（>= 3.8），不需安裝 openpyxl。
+將 NSMO 資料（docs/data/*.csv）匯出為一份全中文 Excel 檔案，並一併匯出兩份中文檔名與中文表頭的 CSV
+（UTF-8 with BOM，Excel 直接開啟不會亂碼）到 EXCEL_DIR 資料夾。僅使用 Python 標準函式庫（>= 3.8），
+不需安裝 openpyxl。
 
-    set EXCEL_DIR=D:\\OneDrive\\...\\So lieu Web NSMO
+    set EXCEL_DIR=D:\\OneDrive\\...\\NSMO_Export
     python scripts/export_excel.py
 
-工作表（維持英文名稱以避免破壞外部連結／Power Query）：
-  HuongDan（說明）、TongHop_Ngay（每日彙總）、TongHop_Thang（每月彙總）、
-  PhuTai_30p（30 分鐘負載）、CoCauNguon_30p（30 分鐘發電結構）。
+工作表：使用說明、每日彙總、每月彙總、30分鐘負載、30分鐘發電結構。
 """
 import csv
 import json
@@ -25,7 +24,9 @@ from xml.sax.saxutils import escape
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "docs", "data")
 OUT_DIR = os.environ.get("EXCEL_DIR", "").strip().strip('"')
-OUT_NAME = os.environ.get("EXCEL_NAME", "So_lieu_NSMO_HTD.xlsx")
+OUT_NAME = os.environ.get("EXCEL_NAME", "NSMO_越南電力系統運轉資料.xlsx")
+CSV_PT_NAME = os.environ.get("CSV_PT_NAME", "NSMO_30分鐘負載.csv")
+CSV_CC_NAME = os.environ.get("CSV_CC_NAME", "NSMO_30分鐘發電結構.csv")
 VN_TZ = timezone(timedelta(hours=7))
 
 NGUON = OrderedDict([
@@ -88,7 +89,7 @@ def sheet_xml(rows, widths, freeze=True, autofilter=True):
 STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="4">
-<numFmt numFmtId="164" formatCode="dd/mm/yyyy"/>
+<numFmt numFmtId="164" formatCode="yyyy/mm/dd"/>
 <numFmt numFmtId="165" formatCode="#,##0"/>
 <numFmt numFmtId="166" formatCode="#,##0.0"/>
 <numFmt numFmtId="167" formatCode="0.0%"/>
@@ -244,7 +245,7 @@ def build():
         c = [o for o in os_ if "g_tot" in o]
         mx = max(p, key=lambda o: o["pmax"]) if p else None
         mn = min(p, key=lambda o: o["pmin"]) if p else None
-        row = [(f"{m[5:]}/{m[:4]}", S_TXT), (len(os_), S_INT),
+        row = [(f"{m[:4]}/{m[5:]}", S_TXT), (len(os_), S_INT),
                (mx["pmax"] if mx else None, S_INT), (excel_date(mx["ngay"]) if mx else None, S_DATE),
                (mx["gmax"] if mx else None, S_TXT),
                (mn["pmin"] if mn else None, S_INT), (excel_date(mn["ngay"]) if mn else None, S_DATE),
@@ -286,8 +287,8 @@ def build():
         [("網頁儀表板", S_TXT), ("https://mrsuspence.github.io/vietnam-power-load/", S_TXT)],
         [],
         [("說明與工作表對應", S_TXT)],
-        [("", 0), ("工作表：TongHop_Ngay（每日彙總）、TongHop_Thang（每月彙總）、PhuTai_30p（30 分鐘負載）、CoCauNguon_30p（30 分鐘發電結構）。工作表名稱保留英文以相容外部公式與 Power Query。", S_TXT)],
-        [("", 0), ("本檔案每日會自動覆寫（約越南時間 09:20）。請勿直接修改此檔案或新增工作表；若需製作報表，請另建檔案並以連結／Power Query 引用本檔。", S_TXT)],
+        [("", 0), ("工作表：使用說明、每日彙總、每月彙總、30分鐘負載、30分鐘發電結構。", S_TXT)],
+        [("", 0), ("本檔案每日會自動覆寫（越南時間約 09:17、12:47／台灣時間約 10:17、13:47）。請勿直接修改此檔案或新增工作表；若需製作報表，請另建檔案並以連結／Power Query 引用本檔。", S_TXT)],
         [("", 0), ("時間欄位為 30 分鐘區間的結束時刻；24:00 代表當天最後一個區間（23:30–24:00）。", S_TXT)],
         [("", 0), ("Ptb 為 48 個區間平均值；A = ΣP × 0.5 h；各電源發電量由 30 分鐘出力積分計算（地面型光電夜間負值以 0 計）。", S_TXT)],
         [("", 0), ("再生能源 = 生質能 + 風力發電 + 地面型光電 + 屋頂型光電。", S_TXT)],
@@ -295,8 +296,22 @@ def build():
     ]
     sh_info = sheet_xml(info, [22, 110], freeze=False, autofilter=False)
 
-    return [("HuongDan", sh_info), ("TongHop_Ngay", sh_day), ("TongHop_Thang", sh_month),
-            ("PhuTai_30p", sh_pt), ("CoCauNguon_30p", sh_cc)]
+    return [("使用說明", sh_info), ("每日彙總", sh_day), ("每月彙總", sh_month),
+            ("30分鐘負載", sh_pt), ("30分鐘發電結構", sh_cc)]
+
+
+def write_translated_csv(src_name, dst_path, col_map):
+    """讀取 docs/data 內的原始 CSV，轉成中文表頭（UTF-8 with BOM）寫到暫存檔後再覆寫至目的路徑。"""
+    rows = read_csv(src_name)
+    if not rows:
+        return True
+    tmp = os.path.join(tempfile.gettempdir(), os.path.basename(dst_path))
+    with open(tmp, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow([label for _, label in col_map])
+        for r in rows:
+            w.writerow([r.get(k, "") for k, _ in col_map])
+    return place(tmp, dst_path)
 
 
 def place(src, dst, tries=6, wait=20):
@@ -327,10 +342,13 @@ def main():
     tmp = os.path.join(tempfile.gettempdir(), OUT_NAME)
     write_xlsx(tmp, sheets)
     ok = place(tmp, os.path.join(OUT_DIR, OUT_NAME))
-    for n in ("phu_tai.csv", "co_cau_nguon.csv"):
-        p = os.path.join(DATA, n)
-        if os.path.exists(p):
-            ok = place(p, os.path.join(OUT_DIR, n)) and ok
+    pt_map = [
+        ("ngay", "日期"), ("gio", "時間"), ("quoc_gia_MW", "全國 (MW)"),
+        ("bac_MW", "北部 (MW)"), ("trung_MW", "中部 (MW)"), ("nam_MW", "南部 (MW)"),
+    ]
+    cc_map = [("ngay", "日期"), ("gio", "時間")] + [(k, f"{v} (MW)") for k, v in NGUON.items()]
+    ok = write_translated_csv("phu_tai.csv", os.path.join(OUT_DIR, CSV_PT_NAME), pt_map) and ok
+    ok = write_translated_csv("co_cau_nguon.csv", os.path.join(OUT_DIR, CSV_CC_NAME), cc_map) and ok
     print(("已寫入" if ok else "寫入失敗（檔案可能正被開啟）") + f"：{OUT_DIR}")
     if not ok:
         sys.exit(1)

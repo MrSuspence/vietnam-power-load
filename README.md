@@ -7,7 +7,7 @@
 ```
 .github/workflows/update.yml   每日 09:17 與 12:47（越南時間 UTC+7）排程：抓取資料 → commit → 部署網頁
 scripts/fetch_nsmo.py          抓取 NSMO 資料，自動補齊自 2026-01-01 起缺少的日期，僅使用 Python 標準函式庫
-scripts/export_excel.py        將 CSV 資料匯出為 Excel（.xlsx）並複製到指定的 OneDrive / 本機資料夾（EXCEL_DIR）
+scripts/export_excel.py        將 CSV 資料匯出為全中文 Excel（NSMO_越南電力系統運轉資料.xlsx）與中文表頭 CSV 到 EXCEL_DIR
 docs/index.html                靜態儀表板網頁（使用 D3.js v7）
 docs/data/phu_tai.csv          負載資料欄位：ngay, gio, quoc_gia_MW, bac_MW, trung_MW, nam_MW
                                全國與分區負載皆取自 BCSX 生產報告（GetBcsxChartDataPhuTai 的
@@ -16,7 +16,7 @@ docs/data/co_cau_nguon.csv     依電源類型區分的發電出力（取自 BCS
 docs/data/meta.json            更新時間、各檔案資料筆數與起迄日期
 ```
 
-> 註：為保持與既有資料管線、自動化排程及外部 Excel 連結相容，CSV 欄位名稱、`meta.json` 欄位鍵值、網址查詢參數（`?ngay=`）、Excel 工作表名稱以及呼叫 NSMO API 時比對用的越南文系列名稱皆維持原名。
+> 註：為保持與既有資料管線、自動化排程相容，儲存庫內的原始 `docs/data/*.csv` 欄位名稱、`meta.json` 欄位鍵值、網址查詢參數（`?ngay=`）以及呼叫 NSMO API 時比對用的越南文系列名稱皆維持原名；但透過 `export_excel.py` 輸出至 `EXCEL_DIR` 的 Excel 檔名、工作表名稱、以及兩份 CSV 副本（檔名與欄位表頭，採 UTF-8 BOM 編碼）皆已改為繁體中文。
 
 ## 常見縮寫說明
 
