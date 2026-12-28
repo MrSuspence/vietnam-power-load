@@ -17,8 +17,10 @@ docs/data/nltt_daily.csv       每日再生能源發電量（GWh）、P max（MW
 docs/data/mtmn_30m.csv         五大配電公司屋頂型光電 30 分鐘出力（MW）
 docs/data/htd_forecast_30m.csv HTĐ 30 分鐘預測負載（MW）
 docs/data/ttd_price_30m.csv    TTĐ 30 分鐘系統與分區邊際電價（đ/kWh）
-docs/data/capacity_daily.csv   每日總裝置容量與午間低谷／晚間尖峰預計調度出力（MW）
-docs/data/latest_snapshot.json 最新快照（電源／業主日發電占比 MWh、電廠座數、電源結構快照、HTD/TTD 表）
+docs/data/capacity_daily.csv     每日總裝置容量與午間低谷／晚間尖峰預計調度出力（MW）
+docs/data/htd_dispatch_daily.csv 每日實際午間低谷／晚間尖峰調度出力（MW，HTDCongSuatHD）
+docs/data/htd_ops_daily.csv      每日運轉參數摘要（商轉／發電端 Pmax 與各電源 GWh，HTDThongSoVH）
+docs/data/latest_snapshot.json   最新快照（電源／業主日發電占比 MWh、電廠座數、電源結構快照、HTD/TTD 最新表）
 docs/data/meta.json            基礎資料更新時間與起迄日期
 docs/data/meta_extra.json      擴充資料更新時間與起迄日期
 ```
@@ -47,10 +49,10 @@ docs/data/meta_extra.json      擴充資料更新時間與起迄日期
 ## 使用與手動執行
 
 - 網址查詢參數：支援 `?tab=bcsx|nltt|htd|ttd` 與 `?ngay=YYYY-MM-DD`。
-- 本機或越南 runner 手動補抓：
+- 本機或越南 runner 手動補抓（所有歷史資料集皆會跟隨 `--from` / `NSMO_START`，對應 workflow 的 `tu_ngay` 輸入）：
   ```
   python scripts/fetch_nsmo.py
-  python scripts/fetch_nsmo_extra.py --from 2026-01-01 --cap-backfill-days 30
+  python scripts/fetch_nsmo_extra.py --from 2026-01-01
   python scripts/export_excel.py
   ```
 - 若 GitHub Actions 出現 NSMO 無法連線，請確認位於越南境內的 Windows `self-hosted` runner 正常上線且可存取 `https://www.nsmo.vn`。

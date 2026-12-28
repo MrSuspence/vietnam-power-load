@@ -4,15 +4,17 @@
 以及 BCSX 分布統計），寫入 docs/data/：
 
 歷史累積 CSV：
-  - nltt_daily.csv       : 每日再生能源發電量（GWh）、P max（MW）、商轉裝置容量 P COD（MW）
-  - mtmn_30m.csv         : 五大配電公司屋頂型光電 30 分鐘出力（MW）
-  - htd_forecast_30m.csv : HTĐ 預測負載 30 分鐘曲線（MW）
-  - ttd_price_30m.csv    : TTĐ 系統與分區邊際電價 30 分鐘曲線（đ/kWh）
-  - capacity_daily.csv   : 每日總裝置容量與午間低谷／晚間尖峰預計調度出力（MW，取自 TTDCongSuatHD）
+  - nltt_daily.csv         : 每日再生能源發電量（GWh）、P max（MW）、商轉裝置容量 P COD（MW）
+  - mtmn_30m.csv           : 五大配電公司屋頂型光電 30 分鐘出力（MW）
+  - htd_forecast_30m.csv   : HTĐ 預測負載 30 分鐘曲線（MW）
+  - ttd_price_30m.csv      : TTĐ 系統與分區邊際電價 30 分鐘曲線（đ/kWh）
+  - capacity_daily.csv     : 每日總裝置容量與午間低谷／晚間尖峰預計調度出力（MW，取自 TTDCongSuatHD）
+  - htd_dispatch_daily.csv : 每日實際午間低谷／晚間尖峰調度出力（MW，取自 HTDCongSuatHD）
+  - htd_ops_daily.csv      : 每日運轉參數摘要（商轉／發電端 Pmax 與各電源 GWh，取自 HTDThongSoVH）
 
 最新快照 JSON（覆寫更新，避免 repo 歷史膨脹）：
   - latest_snapshot.json : BCSX 電源與業主占比（API 實際單位為日 MWh）、NLTT 電廠座數、
-                           HTĐ 電源結構快照、HTD/TTD 調度表與運轉參數摘要
+                           HTĐ 電源結構快照、HTD/TTD 最新調度表與運轉參數摘要
   - meta_extra.json      : 擴充資料集更新時間與起迄日期
 
 僅使用 Python 標準函式庫（>= 3.8）。
@@ -40,6 +42,8 @@ MTMN_PATH = os.path.join(DATA, "mtmn_30m.csv")
 FC_PATH = os.path.join(DATA, "htd_forecast_30m.csv")
 PRICE_PATH = os.path.join(DATA, "ttd_price_30m.csv")
 CAP_PATH = os.path.join(DATA, "capacity_daily.csv")
+HTD_ACT_PATH = os.path.join(DATA, "htd_dispatch_daily.csv")
+HTD_OPS_PATH = os.path.join(DATA, "htd_ops_daily.csv")
 SNAP_PATH = os.path.join(DATA, "latest_snapshot.json")
 META_EXTRA_PATH = os.path.join(DATA, "meta_extra.json")
 
@@ -65,6 +69,14 @@ MTMN_COLS = ["ngay", "gio"] + MTMN_UTILS
 FC_COLS = ["ngay", "gio", "ht_MW", "mb_MW", "mt_MW", "mn_MW"]
 PRICE_COLS = ["ngay", "gio", "ht_vnd_kwh", "mb_vnd_kwh", "mt_vnd_kwh", "mn_vnd_kwh"]
 CAP_COLS = ["ngay", "loai", "installed_MW", "midday_MW", "evening_MW"]
+HTD_ACT_COLS = ["ngay", "loai", "midday_MW", "evening_MW"]
+HTD_OPS_COLS = [
+    "ngay",
+    "comm_pmax_MW", "comm_pmax_time", "comm_energy_GWh",
+    "gen_pmax_MW", "gen_pmax_time", "gen_energy_GWh",
+    "hydro_GWh", "coal_GWh", "gas_do_GWh", "oil_GWh", "wind_GWh",
+    "solar_farm_GWh", "rooftop_comm_GWh", "rooftop_gen_GWh", "import_GWh", "other_GWh",
+]
 
 
 def norm(s):
@@ -539,6 +551,55 @@ def fetch_capacity_day(d):
     return parsed, rows
 
 
+def htd_act_rows_from_parsed(parsed):
+    if not parsed or not parsed.get("date") or not parsed.get("rows"):
+        return None
+    return [
+        {
+            "ngay": parsed["date"],
+            "loai": r["key"],
+            "midday_MW": rnum(r["midday_mw"], 1),
+            "evening_MW": rnum(r["evening_mw"], 1),
+        }
+        for r in parsed["rows"]
+    ]
+
+
+def htd_ops_row_from_parsed(parsed):
+    if not parsed or not parsed.get("date"):
+        return None
+    comm = parsed.get("commercial") or {}
+    gen = parsed.get("generator") or {}
+    breakdown = parsed.get("breakdown") or []
+    if not comm and not gen and not breakdown:
+        return None
+    row = {c: "" for c in HTD_OPS_COLS}
+    row["ngay"] = parsed["date"]
+    row["comm_pmax_MW"] = rnum(comm.get("pmax_mw"), 1)
+    row["comm_pmax_time"] = comm.get("pmax_time") or ""
+    row["comm_energy_GWh"] = rnum(comm.get("energy_gwh"), 1)
+    row["gen_pmax_MW"] = rnum(gen.get("pmax_mw"), 1)
+    row["gen_pmax_time"] = gen.get("pmax_time") or ""
+    row["gen_energy_GWh"] = rnum(gen.get("energy_gwh"), 1)
+    for item in breakdown:
+        col = f"{item['key']}_GWh"
+        if col in row:
+            row[col] = rnum(item.get("energy_gwh"), 1)
+    return row
+
+
+def fetch_htd_act_day(target_d):
+    # NSMO 的 /HTDCongSuatHD?day=D 回傳 D-1 報表，故查詢 target_d + 1 天
+    parsed = parse_htd_cong_suat_html(http_get(f"/HTDCongSuatHD?day={fmt_vn(target_d + timedelta(days=1))}"))
+    return parsed, htd_act_rows_from_parsed(parsed)
+
+
+def fetch_htd_ops_day(target_d):
+    # NSMO 的 /HTDThongSoVH?day=D 回傳 D-1 報表，故查詢 target_d + 1 天
+    parsed = parse_htd_thong_so_html(http_get(f"/HTDThongSoVH?day={fmt_vn(target_d + timedelta(days=1))}"))
+    return parsed, htd_ops_row_from_parsed(parsed)
+
+
 def fetch_snapshots(d1, d0):
     wk_start = d1 - timedelta(days=d1.weekday())
     wk_end = wk_start + timedelta(days=6)
@@ -627,8 +688,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="start", default=os.environ.get("EXTRA_START") or os.environ.get("NSMO_START") or "2026-01-01")
     ap.add_argument("--refresh", type=int, default=int(os.environ.get("REFRESH_DAYS", "2")))
-    ap.add_argument("--cap-backfill-days", type=int, default=int(os.environ.get("CAP_BACKFILL_DAYS", "30")),
-                    help="裝置容量表回補天數（避免初次執行過久）")
+    ap.add_argument("--cap-backfill-days", type=int, default=int(os.environ.get("CAP_BACKFILL_DAYS", "0")),
+                    help="裝置容量表回補天數（0 表示跟隨 --from / NSMO_START）")
     ap.add_argument("--sleep", type=float, default=0.5)
     ap.add_argument("--budget-min", type=float, default=float(os.environ.get("EXTRA_BUDGET_MIN", "60")))
     args = ap.parse_args()
@@ -642,9 +703,11 @@ def main():
     fc_data = load_by_day(FC_PATH)
     price_data = load_by_day(PRICE_PATH)
     cap_data = load_by_day(CAP_PATH)
+    htd_act_data = load_by_day(HTD_ACT_PATH)
+    htd_ops_data = load_by_day(HTD_OPS_PATH)
 
     errors = []
-    ok_counts = {"nltt": 0, "mtmn_wk": 0, "fc": 0, "price": 0, "cap": 0}
+    ok_counts = {"nltt": 0, "mtmn_wk": 0, "fc": 0, "price": 0, "cap": 0, "htd_act": 0, "htd_ops": 0}
 
     def save_all():
         save_by_day(NLTT_PATH, NLTT_COLS, nltt_data)
@@ -652,6 +715,8 @@ def main():
         save_by_day(FC_PATH, FC_COLS, fc_data, sort_key=lambda r: hour_key(r["gio"]))
         save_by_day(PRICE_PATH, PRICE_COLS, price_data, sort_key=lambda r: hour_key(r["gio"]))
         save_by_day(CAP_PATH, CAP_COLS, cap_data)
+        save_by_day(HTD_ACT_PATH, HTD_ACT_COLS, htd_act_data)
+        save_by_day(HTD_OPS_PATH, HTD_OPS_COLS, htd_ops_data)
         meta = {
             "nguon": BASE + "/dashboard/tonghop",
             "updated_at_vn": datetime.now(VN_TZ).isoformat(timespec="minutes"),
@@ -662,6 +727,8 @@ def main():
             ("htd_forecast_30m.csv", fc_data),
             ("ttd_price_30m.csv", price_data),
             ("capacity_daily.csv", cap_data),
+            ("htd_dispatch_daily.csv", htd_act_data),
+            ("htd_ops_daily.csv", htd_ops_data),
         ):
             ds = sorted(store)
             meta[nm] = {"so_ngay": len(ds), "ngay_dau": ds[0] if ds else None, "ngay_cuoi": ds[-1] if ds else None}
@@ -734,9 +801,27 @@ def main():
         parsed, rows = fetch_capacity_day(d)
         if parsed and rows:
             # 寫入 HTML 內文實際標註的日期（避免 NSMO 後端 off-by-one 偏移）
-            if parsed["date"] not in cap_data:
-                cap_data[parsed["date"]] = rows
+            d_iso = parsed["date"]
+            is_recent_cap = (today_vn - date.fromisoformat(d_iso)).days <= args.refresh
+            if d_iso not in cap_data or is_recent_cap:
+                cap_data[d_iso] = rows
                 ok_counts["cap"] += 1
+
+    def handle_htd_act(d):
+        parsed, rows = fetch_htd_act_day(d)
+        if parsed and rows:
+            d_iso = parsed["date"]
+            if d_iso not in htd_act_data or (d1 - date.fromisoformat(d_iso)).days < args.refresh:
+                htd_act_data[d_iso] = rows
+                ok_counts["htd_act"] += 1
+
+    def handle_htd_ops(d):
+        parsed, row = fetch_htd_ops_day(d)
+        if parsed and row:
+            d_iso = parsed["date"]
+            if d_iso not in htd_ops_data or (d1 - date.fromisoformat(d_iso)).days < args.refresh:
+                htd_ops_data[d_iso] = [row]
+                ok_counts["htd_ops"] += 1
 
     # 1. 快照優先更新（最新一次執行必備）
     print(f"[階段 1] 更新最新快照與近期資料（d1={d1}, d0={today_vn}）…", flush=True)
@@ -755,7 +840,7 @@ def main():
     with open(SNAP_PATH, "w", encoding="utf-8") as f:
         json.dump(snap, f, ensure_ascii=False, indent=1)
 
-    # 同時把今日的總裝置容量寫入 capacity_daily.csv
+    # 同時把快照中的最新報表寫入對應歷史 CSV
     t_cap = snap.get("ttd_dispatch_forecast") or {}
     if t_cap.get("date") and t_cap.get("rows"):
         cap_data[t_cap["date"]] = [
@@ -764,6 +849,16 @@ def main():
             for r in t_cap["rows"]
         ]
         ok_counts["cap"] += 1
+
+    act_rows_snap = htd_act_rows_from_parsed(snap.get("htd_dispatch_actual"))
+    if act_rows_snap:
+        htd_act_data[snap["htd_dispatch_actual"]["date"]] = act_rows_snap
+        ok_counts["htd_act"] += 1
+
+    ops_row_snap = htd_ops_row_from_parsed(snap.get("htd_ops_summary"))
+    if ops_row_snap:
+        htd_ops_data[snap["htd_ops_summary"]["date"]] = [ops_row_snap]
+        ok_counts["htd_ops"] += 1
 
     # 整理各資料集的待抓清單（拆分為「近期」與「歷史」，皆由新到舊排序）
     recent_nltt, hist_nltt = [], []
@@ -780,34 +875,37 @@ def main():
     hist_nltt.sort(reverse=True)
 
     weeks = week_starts_between(d_start, d1)
-    recent_weeks, hist_weeks = [], []
+    recent_weeks = []
     for ws in weeks:
         we = ws + timedelta(days=6)
-        end_chk = min(we, d1)
-        is_recent = (d1 - we).days <= 7
-        missing_mtmn = any(
-            (ws + timedelta(days=j)).isoformat() not in mtmn_data
-            or len(mtmn_data[(ws + timedelta(days=j)).isoformat()]) < 48
-            for j in range((end_chk - ws).days + 1)
-        )
-        missing_wk = any(
-            (ws + timedelta(days=j)).isoformat() in nltt_data
-            and (
-                nltt_data[(ws + timedelta(days=j)).isoformat()][0].get("nltt_all_pmax_MW") in ("", None)
-                or nltt_data[(ws + timedelta(days=j)).isoformat()][0].get("rooftop_gen_gwh") in ("", None)
-            )
-            for j in range((end_chk - ws).days + 1)
-        )
-        do_mtmn = is_recent or missing_mtmn
-        do_wk = is_recent or missing_wk
-        if do_mtmn or do_wk:
-            entry = (ws, we, do_mtmn, do_wk)
-            if is_recent:
-                recent_weeks.append(entry)
-            else:
-                hist_weeks.append(entry)
+        if (d1 - we).days <= 7:
+            recent_weeks.append((ws, we, True, True))
     recent_weeks.sort(key=lambda item: -item[0].toordinal())
-    hist_weeks.sort(key=lambda item: -item[0].toordinal())
+
+    def compute_hist_weeks():
+        out = []
+        for ws in week_starts_between(d_start, d1):
+            we = ws + timedelta(days=6)
+            end_chk = min(we, d1)
+            if (d1 - we).days <= 7:
+                continue
+            missing_mtmn = any(
+                (ws + timedelta(days=j)).isoformat() not in mtmn_data
+                or len(mtmn_data[(ws + timedelta(days=j)).isoformat()]) < 48
+                for j in range((end_chk - ws).days + 1)
+            )
+            missing_wk = any(
+                (ws + timedelta(days=j)).isoformat() in nltt_data
+                and (
+                    nltt_data[(ws + timedelta(days=j)).isoformat()][0].get("nltt_all_pmax_MW") in ("", None)
+                    or nltt_data[(ws + timedelta(days=j)).isoformat()][0].get("rooftop_gen_gwh") in ("", None)
+                )
+                for j in range((end_chk - ws).days + 1)
+            )
+            if missing_mtmn or missing_wk:
+                out.append((ws, we, missing_mtmn, missing_wk))
+        out.sort(key=lambda item: -item[0].toordinal())
+        return out
 
     def split_30m(store):
         recent, hist = [], []
@@ -824,10 +922,26 @@ def main():
         hist.sort(reverse=True)
         return recent, hist
 
+    def split_d1_daily(store):
+        recent, hist = [], []
+        cur_d = d_start
+        while cur_d <= d1:
+            k = cur_d.isoformat()
+            if (d1 - cur_d).days < args.refresh:
+                recent.append(cur_d)
+            elif k not in store:
+                hist.append(cur_d)
+            cur_d += timedelta(days=1)
+        recent.sort(reverse=True)
+        hist.sort(reverse=True)
+        return recent, hist
+
     recent_fc, hist_fc = split_30m(fc_data)
     recent_pr, hist_pr = split_30m(price_data)
+    recent_htd_act, hist_htd_act = split_d1_daily(htd_act_data)
+    recent_htd_ops, hist_htd_ops = split_d1_daily(htd_ops_data)
 
-    cap_start = max(d_start, today_vn - timedelta(days=args.cap_backfill_days))
+    cap_start = max(d_start, today_vn - timedelta(days=args.cap_backfill_days)) if args.cap_backfill_days > 0 else d_start
     recent_cap, hist_cap = [], []
     cur = cap_start
     while cur <= today_vn:
@@ -839,11 +953,16 @@ def main():
         cur += timedelta(days=1)
     recent_cap.sort(reverse=True)
     hist_cap.sort(reverse=True)
+    if cap_start.isoformat() not in cap_data:
+        prev_cap = cap_start - timedelta(days=1)
+        if prev_cap not in hist_cap and prev_cap not in recent_cap:
+            hist_cap.append(prev_cap)
 
     # 階段 1：優先抓完所有資料集的近期資料（確保 4 個分頁都有最新畫面）
     print(
         f"  近期清單：NLTT {len(recent_nltt)} 天、週資料 {len(recent_weeks)} 週、"
-        f"預測負載 {len(recent_fc)} 天、邊際電價 {len(recent_pr)} 天、裝置容量 {len(recent_cap)} 天",
+        f"預測負載 {len(recent_fc)} 天、邊際電價 {len(recent_pr)} 天、"
+        f"裝置容量 {len(recent_cap)} 天、實際調度 {len(recent_htd_act)} 天、運轉摘要 {len(recent_htd_ops)} 天",
         flush=True,
     )
     run_stage("NLTT 每日(近期)", recent_nltt, handle_nltt, total_deadline, save_every=20, key_err="nltt")
@@ -851,20 +970,32 @@ def main():
     run_stage("HTĐ 預測負載(近期)", recent_fc, handle_fc, total_deadline, save_every=25, key_err="fc")
     run_stage("TTĐ 邊際電價(近期)", recent_pr, handle_pr, total_deadline, save_every=25, key_err="price")
     run_stage("總裝置容量(近期)", recent_cap, handle_cap, total_deadline, save_every=10, key_err="cap")
+    run_stage("HTĐ 實際尖離峰調度(近期)", recent_htd_act, handle_htd_act, total_deadline, save_every=10, key_err="htd_act")
+    run_stage("HTĐ 日運轉參數摘要(近期)", recent_htd_ops, handle_htd_ops, total_deadline, save_every=10, key_err="htd_ops")
     save_all()
 
-    # 階段 2：剩餘時間依「快→慢」動態均分給仍有缺漏的歷史回補清單
+    # 階段 2：剩餘時間動態均分給仍有缺漏的歷史回補清單
+    # 注意：NLTT 每日(歷史) 排在 週資料(歷史) 之前，並動態重算週清單，確保當次新抓的 NLTT 日期立刻補上屋頂發電端與含屋頂 Pmax。
     hist_stages = [
         ("TTĐ 邊際電價(歷史)", hist_pr, handle_pr, 25, "price"),
-        ("總裝置容量(歷史)", hist_cap, handle_cap, 10, "cap"),
-        ("屋頂光電 MTMN / NLTT 週(歷史)", hist_weeks, handle_week, 10, "mtmn"),
         ("NLTT 每日(歷史)", hist_nltt, handle_nltt, 20, "nltt"),
+        ("屋頂光電 MTMN / NLTT 週(歷史)", compute_hist_weeks, handle_week, 10, "mtmn"),
         ("HTĐ 預測負載(歷史)", hist_fc, handle_fc, 25, "fc"),
+        ("總裝置容量(歷史)", hist_cap, handle_cap, 20, "cap"),
+        ("HTĐ 實際尖離峰調度(歷史)", hist_htd_act, handle_htd_act, 20, "htd_act"),
+        ("HTĐ 日運轉參數摘要(歷史)", hist_htd_ops, handle_htd_ops, 20, "htd_ops"),
     ]
-    active_hist = [s for s in hist_stages if s[1]]
+    has_hist_weeks = bool(compute_hist_weeks()) or bool(hist_nltt)
+    active_hist = [
+        s for s in hist_stages
+        if (has_hist_weeks if callable(s[1]) else bool(s[1]))
+    ]
     if active_hist:
         print(f"[階段 2] 歷史回補（共 {len(active_hist)} 個資料集待補）…", flush=True)
-        for idx, (label, items, handler, save_every, key_err) in enumerate(active_hist):
+        for idx, (label, items_or_fn, handler, save_every, key_err) in enumerate(active_hist):
+            items = items_or_fn() if callable(items_or_fn) else items_or_fn
+            if not items:
+                continue
             rem = total_deadline - time.time()
             if rem <= 10:
                 print("  已達總時間上限，結束歷史回補。", flush=True)
@@ -878,7 +1009,8 @@ def main():
     print(
         f"完成：NLTT {ok_counts['nltt']} 天、MTMN/週 {ok_counts['mtmn_wk']} 週、"
         f"預測負載 {ok_counts['fc']} 天、邊際電價 {ok_counts['price']} 天、"
-        f"裝置容量 {ok_counts['cap']} 天；錯誤 {len(errors)}。",
+        f"裝置容量 {ok_counts['cap']} 天、實際調度 {ok_counts['htd_act']} 天、"
+        f"運轉摘要 {ok_counts['htd_ops']} 天；錯誤 {len(errors)}。",
         flush=True,
     )
     if errors:

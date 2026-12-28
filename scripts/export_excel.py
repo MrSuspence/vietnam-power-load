@@ -9,7 +9,8 @@
 
 工作表（有資料時自動加入）：
   使用說明、每日彙總、每月彙總、30分鐘負載、30分鐘發電結構、
-  總裝置容量與調度、再生能源每日、屋頂光電_30分鐘、預測負載_30分鐘、邊際電價_30分鐘。
+  總裝置容量與調度、再生能源每日、屋頂光電_30分鐘、預測負載_30分鐘、邊際電價_30分鐘、
+  實際尖離峰調度、日運轉參數摘要。
 """
 import csv
 import json
@@ -42,6 +43,13 @@ CAP_LABELS = {
     "total": "全國合計", "hydro": "水力發電", "coal": "燃煤發電", "gas": "燃氣發電",
     "oil": "燃油發電", "biomass": "生質能", "solar_farm": "地面型光電", "wind": "風力發電",
     "solar_rooftop": "屋頂型光電", "other": "其他",
+}
+HTD_ACT_LABELS = {
+    "total_comm": "全國＋屋頂光電（商轉推估）", "total_gen": "全國＋屋頂光電（發電端推估）",
+    "hydro": "水力發電", "coal": "燃煤發電", "gas_do": "燃氣渦輪（天然氣＋柴油）",
+    "oil": "燃油發電", "wind": "風力發電", "solar_farm": "地面型光電",
+    "rooftop_comm": "屋頂型光電（商轉推估）", "rooftop_gen": "屋頂型光電（發電端推估）",
+    "import": "進口電力", "other": "其他（生質能、南部柴油等）",
 }
 MTMN_UTILS = ["EVNHCMC", "EVNHANOI", "EVNCPC", "EVNSPC", "EVNNPC"]
 
@@ -191,6 +199,8 @@ def build():
     fc = read_csv("htd_forecast_30m.csv")
     pr = read_csv("ttd_price_30m.csv")
     cap = read_csv("capacity_daily.csv")
+    htd_act = read_csv("htd_dispatch_daily.csv")
+    htd_ops = read_csv("htd_ops_daily.csv")
 
     pt_day = defaultdict(list)
     for r in pt:
@@ -339,6 +349,43 @@ def build():
                         [(num(r.get(k)), S_DEC) for k in ("ht_vnd_kwh", "mb_vnd_kwh", "mt_vnd_kwh", "mn_vnd_kwh")])
         extra_sheets.append(("邊際電價_30分鐘", sheet_xml(rows, [12, 7, 14, 14, 14, 14])))
 
+    # ---- HTĐ 實際尖離峰調度
+    if htd_act:
+        hdr = ["日期", "項目", "午間低谷 (MW)", "晚間尖峰 (MW)"]
+        rows = [[(h, S_HDR) for h in hdr]]
+        for r in htd_act:
+            rows.append([
+                (excel_date(r["ngay"]), S_DATE),
+                (HTD_ACT_LABELS.get(r["loai"], r["loai"]), S_TXT),
+                (num(r.get("midday_MW")), S_DEC),
+                (num(r.get("evening_MW")), S_DEC),
+            ])
+        extra_sheets.append(("實際尖離峰調度", sheet_xml(rows, [12, 26, 16, 16])))
+
+    # ---- HTĐ 日運轉參數摘要
+    if htd_ops:
+        ops_hdr = [
+            "日期", "商轉最高出力 (MW)", "商轉最高時間", "商轉發電與進口 (GWh)",
+            "發電端最高出力 (MW)", "發電端最高時間", "發電端發電與進口 (GWh)",
+            "水力 (GWh)", "燃煤 (GWh)", "燃氣渦輪 (GWh)", "燃油 (GWh)",
+            "風力 (GWh)", "地面光電 (GWh)", "屋頂光電-商轉 (GWh)",
+            "屋頂光電-發電端 (GWh)", "進口電力 (GWh)", "其他 (GWh)",
+        ]
+        ops_cols = [
+            ("comm_pmax_MW", S_DEC), ("comm_pmax_time", S_TXT), ("comm_energy_GWh", S_DEC),
+            ("gen_pmax_MW", S_DEC), ("gen_pmax_time", S_TXT), ("gen_energy_GWh", S_DEC),
+            ("hydro_GWh", S_DEC), ("coal_GWh", S_DEC), ("gas_do_GWh", S_DEC), ("oil_GWh", S_DEC),
+            ("wind_GWh", S_DEC), ("solar_farm_GWh", S_DEC), ("rooftop_comm_GWh", S_DEC),
+            ("rooftop_gen_GWh", S_DEC), ("import_GWh", S_DEC), ("other_GWh", S_DEC),
+        ]
+        rows = [[(h, S_HDR) for h in ops_hdr]]
+        for r in htd_ops:
+            row = [(excel_date(r["ngay"]), S_DATE)]
+            for k, st in ops_cols:
+                row.append((r.get(k) or "", S_TXT) if st == S_TXT else (num(r.get(k)), st))
+            rows.append(row)
+        extra_sheets.append(("日運轉參數摘要", sheet_xml(rows, [12] + [16] * len(ops_cols))))
+
     # ---- 說明頁
     now = datetime.now(VN_TZ).strftime("%Y/%m/%d %H:%M")
     sheet_names = ["使用說明", "每日彙總", "每月彙總", "30分鐘負載", "30分鐘發電結構"] + [nm for nm, _ in extra_sheets]
@@ -354,6 +401,8 @@ def build():
         [("屋頂光電 30 分鐘", S_TXT), (rng(mtmn), S_TXT)],
         [("預測負載 30 分鐘", S_TXT), (rng(fc), S_TXT)],
         [("邊際電價 30 分鐘", S_TXT), (rng(pr), S_TXT)],
+        [("實際尖離峰調度", S_TXT), (rng(htd_act), S_TXT)],
+        [("日運轉參數摘要", S_TXT), (rng(htd_ops), S_TXT)],
         [("網頁儀表板", S_TXT), ("https://mrsuspence.github.io/vietnam-power-load/", S_TXT)],
         [],
         [("說明與工作表對應", S_TXT)],
@@ -452,6 +501,18 @@ def main():
         ("ttd_price_30m.csv", "NSMO_邊際電價_30分鐘.csv", [
             ("ngay", "日期"), ("gio", "時間"), ("ht_vnd_kwh", "系統 (đ/kWh)"),
             ("mb_vnd_kwh", "北部 (đ/kWh)"), ("mt_vnd_kwh", "中部 (đ/kWh)"), ("mn_vnd_kwh", "南部 (đ/kWh)"),
+        ], None),
+        ("htd_dispatch_daily.csv", "NSMO_實際尖離峰調度.csv", [
+            ("ngay", "日期"), ("loai", "項目"), ("midday_MW", "午間低谷 (MW)"), ("evening_MW", "晚間尖峰 (MW)"),
+        ], {"loai": lambda v: HTD_ACT_LABELS.get(v, v)}),
+        ("htd_ops_daily.csv", "NSMO_日運轉參數摘要.csv", [
+            ("ngay", "日期"), ("comm_pmax_MW", "商轉最高出力 (MW)"), ("comm_pmax_time", "商轉最高時間"),
+            ("comm_energy_GWh", "商轉發電與進口 (GWh)"), ("gen_pmax_MW", "發電端最高出力 (MW)"),
+            ("gen_pmax_time", "發電端最高時間"), ("gen_energy_GWh", "發電端發電與進口 (GWh)"),
+            ("hydro_GWh", "水力 (GWh)"), ("coal_GWh", "燃煤 (GWh)"), ("gas_do_GWh", "燃氣渦輪 (GWh)"),
+            ("oil_GWh", "燃油 (GWh)"), ("wind_GWh", "風力 (GWh)"), ("solar_farm_GWh", "地面光電 (GWh)"),
+            ("rooftop_comm_GWh", "屋頂光電-商轉 (GWh)"), ("rooftop_gen_GWh", "屋頂光電-發電端 (GWh)"),
+            ("import_GWh", "進口電力 (GWh)"), ("other_GWh", "其他 (GWh)"),
         ], None),
     ]
     for src, dst_name, cmap, transforms in exports:

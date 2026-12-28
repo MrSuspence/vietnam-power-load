@@ -280,7 +280,7 @@ footer a{color:inherit}
           <h2>實際尖離峰調度出力對照（HTDCongSuatHD）</h2>
           <span class="pill" id="htdActPill"></span>
         </div>
-        <p class="note">最新快照（NSMO 實際回傳為 D-1 日報；負值代表抽蓄或廠內用電淨耗）。</p>
+        <p class="note">依上方選定日期顯示實際調度出力（無當日資料時顯示最新資料；負值代表抽蓄或廠內用電淨耗）。</p>
         <div class="tbl"><table id="tb-htd-act"><thead><tr>
           <th>項目</th><th>午間低谷 (MW)</th><th>晚間尖峰 (MW)</th>
         </tr></thead><tbody></tbody></table></div>
@@ -395,6 +395,14 @@ footer a{color:inherit}
     total:'全國合計', hydro:'水力發電', coal:'燃煤發電', gas:'燃氣發電', oil:'燃油發電',
     biomass:'生質能', solar_farm:'地面型光電', wind:'風力發電', solar_rooftop:'屋頂型光電', other:'其他'
   };
+  const HTD_ACT_ORDER = ['total_comm','total_gen','coal','hydro','gas_do','oil','wind','solar_farm','rooftop_comm','rooftop_gen','import','other'];
+  const HTD_ACT_LABELS = {
+    total_comm:'全國＋屋頂光電（商轉推估）', total_gen:'全國＋屋頂光電（發電端推估）',
+    hydro:'水力發電', coal:'燃煤發電', gas_do:'燃氣渦輪（天然氣＋柴油）',
+    oil:'燃油發電', wind:'風力發電', solar_farm:'地面型光電',
+    rooftop_comm:'屋頂型光電（商轉推估）', rooftop_gen:'屋頂型光電（發電端推估）',
+    import:'進口電力', other:'其他（生質能、南部柴油等）'
+  };
   const PALETTE = ['#1f6fd1','#2e9e6a','#d9822b','#8a5cc2','#22a99f','#e0a32b','#6b7a8f','#c94c4c','#6e9e3a','#9c6b3a'];
 
   let tab = 'bcsx';
@@ -409,13 +417,15 @@ footer a{color:inherit}
   let fcByDay = new Map(), fcDays = [];
   let prByDay = new Map(), prDays = [], prStats = [], prStatMap = new Map();
   let capByDay = new Map(), capDays = [];
+  let htdActByDay = new Map(), htdActDays = [];
+  let htdOpsMap = new Map(), htdOpsDays = [];
   let snap = null, meta = null, metaExtra = null;
 
   function activeDays(){
     if (tab === 'bcsx') return days;
     if (tab === 'nltt') return nlttDays.length ? nlttDays : mtmnDays;
     if (tab === 'htd') {
-      const s = new Set([...fcDays, ...capDays]);
+      const s = new Set([...fcDays, ...capDays, ...htdActDays, ...htdOpsDays]);
       return Array.from(s).sort();
     }
     if (tab === 'ttd') return prDays.length ? prDays : capDays;
@@ -527,8 +537,11 @@ footer a{color:inherit}
     const box = $(elId); box.innerHTML = '';
     defs.forEach(([lab, v]) => {
       const b = document.createElement('button'); b.textContent = lab;
-      b.setAttribute('aria-pressed', v === curVal);
-      b.onclick = () => onPick(v);
+      b.setAttribute('aria-pressed', String(v === curVal));
+      b.onclick = () => {
+        box.querySelectorAll('button').forEach(btn => btn.setAttribute('aria-pressed', String(btn === b)));
+        onPick(v);
+      };
       box.appendChild(b);
     });
   }
@@ -926,8 +939,8 @@ footer a{color:inherit}
       .attr('opacity', d => d.data.ngay === sel ? 1 : 0.8));
     const linePts = st.filter(d => d.nltt_all_pmax_MW != null);
     if (linePts.length) {
-      svg.append('path').datum(linePts).attr('fill','none').attr('stroke', cssv('--c5')).attr('stroke-width', 2)
-        .attr('d', d3.line().x(d => x(d.ngay) + x.bandwidth()/2).y(d => yR(d.nltt_all_pmax_MW)));
+      svg.append('path').datum(st).attr('fill','none').attr('stroke', cssv('--c5')).attr('stroke-width', 2)
+        .attr('d', d3.line().defined(d => d.nltt_all_pmax_MW != null).x(d => x(d.ngay) + x.bandwidth()/2).y(d => yR(d.nltt_all_pmax_MW)));
       svg.selectAll('.pmdot').data(linePts).join('circle')
         .attr('cx', d => x(d.ngay) + x.bandwidth()/2).attr('cy', d => yR(d.nltt_all_pmax_MW))
         .attr('r', 2.5).attr('fill', cssv('--c5'));
@@ -950,10 +963,13 @@ footer a{color:inherit}
 
   // ---------------- TAB 3: HTĐ ----------------
   function renderCapTable(tbodyId, pillId, sel){
-    const d = capByDay.has(sel) ? sel : (capDays.length ? capDays[capDays.length - 1] : null);
+    const hasSel = sel && capByDay.has(sel);
+    const d = hasSel ? sel : (capDays.length ? capDays[capDays.length - 1] : null);
     const rows = d ? capByDay.get(d) : ((snap && snap.ttd_dispatch_forecast && snap.ttd_dispatch_forecast.rows) || []);
     const labelDate = d || (snap && snap.ttd_dispatch_forecast && snap.ttd_dispatch_forecast.date);
-    $(pillId).textContent = labelDate ? `資料日 ${dmy(labelDate)}` : '尚無資料';
+    $(pillId).textContent = labelDate
+      ? (sel && !hasSel ? `無 ${dmy(sel)} 資料（顯示最新 ${dmy(labelDate)}）` : `資料日 ${dmy(labelDate)}`)
+      : '尚無資料';
     const sorted = rows.slice().sort((a, b) => {
       const ia = CAP_ORDER.indexOf(a.loai || a.key), ib = CAP_ORDER.indexOf(b.loai || b.key);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
@@ -978,7 +994,9 @@ footer a{color:inherit}
     const sel = curSel();
     const capInfo = renderCapTable('tb-cap', 'capDatePill', sel);
     const fcRows = sel && fcByDay.has(sel) ? fcByDay.get(sel) : [];
-    const ops = snap && snap.htd_ops_summary;
+    const hasOpsSel = sel && htdOpsMap.has(sel);
+    const opsDate = hasOpsSel ? sel : (htdOpsDays.length ? htdOpsDays[htdOpsDays.length - 1] : (snap && snap.htd_ops_summary && snap.htd_ops_summary.date));
+    const ops = hasOpsSel ? htdOpsMap.get(sel) : (htdOpsDays.length ? htdOpsMap.get(htdOpsDays[htdOpsDays.length - 1]) : (snap && snap.htd_ops_summary));
     const fcMax = fcRows.length ? d3.max(fcRows, r => r.ht_MW) : null;
     const fcMaxSlot = fcRows.length ? d3.greatest(fcRows, r => r.ht_MW)?.gio : null;
 
@@ -987,8 +1005,8 @@ footer a{color:inherit}
       ['午間低谷預計調度', capInfo.totRow ? fmt1(capInfo.totRow.midday_MW ?? capInfo.totRow.midday_mw) : '—', 'MW', 'TTDCongSuatHD'],
       ['晚間尖峰預計調度', capInfo.totRow ? fmt1(capInfo.totRow.evening_MW ?? capInfo.totRow.evening_mw) : '—', 'MW', 'TTDCongSuatHD'],
       ['當日預測最高負載', fcMax != null ? fmt0(fcMax) : '—', 'MW', fcMaxSlot ? `發生於 ${fcMaxSlot}（${fcRows.length} 筆）` : ''],
-      ['最新日報總發電量（商轉）', ops && ops.commercial ? fmt1(ops.commercial.energy_gwh) : '—', 'GWh', ops && ops.date ? dmy(ops.date) : ''],
-      ['最新日報總發電量（發電端）', ops && ops.generator ? fmt1(ops.generator.energy_gwh) : '—', 'GWh', ops && ops.generator ? `Pmax ${fmt1(ops.generator.pmax_mw)} MW` : '']
+      ['日報總發電量（商轉）', ops && ops.commercial && ops.commercial.energy_gwh != null ? fmt1(ops.commercial.energy_gwh) : '—', 'GWh', opsDate ? dmy(opsDate) : ''],
+      ['日報總發電量（發電端）', ops && ops.generator && ops.generator.energy_gwh != null ? fmt1(ops.generator.energy_gwh) : '—', 'GWh', ops && ops.generator && ops.generator.pmax_mw != null ? `Pmax ${fmt1(ops.generator.pmax_mw)} MW` : '']
     ]);
     $('takeaway').innerHTML = capInfo.totInst
       ? `全國總裝置容量 <b>${fmt1(capInfo.totInst)} MW</b>（${dmy(capInfo.date)}）；${sel ? `${dmy(sel)} 預測最高負載 ${fcMax != null ? `<b>${fmt0(fcMax)} MW</b>` : '尚無資料'}` : ''}。`
@@ -996,18 +1014,32 @@ footer a{color:inherit}
 
     drawForecast(sel);
 
-    // 實際尖離峰調度表（最新快照）
-    const act = snap && snap.htd_dispatch_actual;
-    $('htdActPill').textContent = act && act.date ? `報表日 ${dmy(act.date)}` : '尚無資料';
-    $('tb-htd-act').querySelector('tbody').innerHTML = (act && act.rows ? act.rows : []).map((r, i) =>
-      `<tr${i < 2 ? ' class="tot"' : ''}><td>${esc(r.label)}</td><td>${r.midday_mw != null ? fmt1(r.midday_mw) : '—'}</td><td>${r.evening_mw != null ? fmt1(r.evening_mw) : '—'}</td></tr>`
-    ).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted)">尚無資料</td></tr>';
+    // 實際尖離峰調度表（優先依選定日期顯示，否則退回最新資料）
+    const hasActSel = sel && htdActByDay.has(sel);
+    const actDate = hasActSel ? sel : (htdActDays.length ? htdActDays[htdActDays.length - 1] : (snap && snap.htd_dispatch_actual && snap.htd_dispatch_actual.date));
+    const actRowsRaw = hasActSel ? htdActByDay.get(sel) : (htdActDays.length ? htdActByDay.get(htdActDays[htdActDays.length - 1]) : ((snap && snap.htd_dispatch_actual && snap.htd_dispatch_actual.rows) || []));
+    const actRows = actRowsRaw.slice().sort((a, b) => {
+      const ia = HTD_ACT_ORDER.indexOf(a.loai || a.key), ib = HTD_ACT_ORDER.indexOf(b.loai || b.key);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    $('htdActPill').textContent = actDate
+      ? (sel && !hasActSel ? `無 ${dmy(sel)} 資料（顯示最新 ${dmy(actDate)}）` : `報表日 ${dmy(actDate)}`)
+      : '尚無資料';
+    $('tb-htd-act').querySelector('tbody').innerHTML = actRows.map((r, i) => {
+      const k = r.loai || r.key;
+      const lab = HTD_ACT_LABELS[k] || r.label || k;
+      const mid = r.midday_MW ?? r.midday_mw;
+      const eve = r.evening_MW ?? r.evening_mw;
+      return `<tr${(k === 'total_comm' || k === 'total_gen' || (i < 2 && !k)) ? ' class="tot"' : ''}><td>${esc(lab)}</td><td>${mid != null ? fmt1(mid) : '—'}</td><td>${eve != null ? fmt1(eve) : '—'}</td></tr>`;
+    }).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted)">尚無資料</td></tr>';
 
     // 電源結構快照
     renderHBar($('c-htd-mix'), (snap && snap.htd_source_mix_mw || []).map(x => ({ lab: x.label, v: x.capacity_mw })), 'MW', null, fmt1, '尚無電源結構快照。');
 
     // 運轉參數摘要
-    $('htdOpsPill').textContent = ops && ops.date ? `報表日 ${dmy(ops.date)}` : '尚無資料';
+    $('htdOpsPill').textContent = opsDate
+      ? (sel && !hasOpsSel ? `無 ${dmy(sel)} 資料（顯示最新 ${dmy(opsDate)}）` : `報表日 ${dmy(opsDate)}`)
+      : '尚無資料';
     $('htd-ops-kv').innerHTML = ops ? [
       ['商轉推估最高出力', ops.commercial && ops.commercial.pmax_mw != null ? `${fmt1(ops.commercial.pmax_mw)} MW（${ops.commercial.pmax_time || ''}）` : '—'],
       ['商轉推估發電與進口', ops.commercial && ops.commercial.energy_gwh != null ? `${fmt1(ops.commercial.energy_gwh)} GWh` : '—'],
@@ -1169,9 +1201,11 @@ footer a{color:inherit}
     d3.csv('data/htd_forecast_30m.csv' + bust).catch(() => []),
     d3.csv('data/ttd_price_30m.csv' + bust).catch(() => []),
     d3.csv('data/capacity_daily.csv' + bust).catch(() => []),
+    d3.csv('data/htd_dispatch_daily.csv' + bust).catch(() => []),
+    d3.csv('data/htd_ops_daily.csv' + bust).catch(() => []),
     d3.json('data/latest_snapshot.json' + bust).catch(() => null),
     d3.json('data/meta_extra.json' + bust).catch(() => null),
-  ]).then(([raw, m, ccRaw, nlttRaw, mtmnRaw, fcRaw, prRaw, capRaw, snapRaw, mx]) => {
+  ]).then(([raw, m, ccRaw, nlttRaw, mtmnRaw, fcRaw, prRaw, capRaw, htdActRaw, htdOpsRaw, snapRaw, mx]) => {
     meta = m; snap = snapRaw; metaExtra = mx;
 
     const rows = raw.map(r => ({
@@ -1261,6 +1295,34 @@ footer a{color:inherit}
       }));
       capByDay = d3.group(cr, r => r.ngay);
       capDays = Array.from(capByDay.keys()).sort();
+    }
+
+    if (htdActRaw && htdActRaw.length) {
+      const ar = htdActRaw.map(r => ({
+        ngay: r.ngay, loai: r.loai,
+        midday_MW: numOrNull(r.midday_MW), evening_MW: numOrNull(r.evening_MW),
+      }));
+      htdActByDay = d3.group(ar, r => r.ngay);
+      htdActDays = Array.from(htdActByDay.keys()).sort();
+    }
+
+    if (htdOpsRaw && htdOpsRaw.length) {
+      const opsCols = [
+        ['hydro','hydro_GWh'],['coal','coal_GWh'],['gas_do','gas_do_GWh'],['oil','oil_GWh'],
+        ['wind','wind_GWh'],['solar_farm','solar_farm_GWh'],['rooftop_comm','rooftop_comm_GWh'],
+        ['rooftop_gen','rooftop_gen_GWh'],['import','import_GWh'],['other','other_GWh'],
+      ];
+      htdOpsMap = new Map();
+      htdOpsRaw.forEach(r => {
+        if (!r.ngay) return;
+        htdOpsMap.set(r.ngay, {
+          date: r.ngay,
+          commercial: { pmax_mw: numOrNull(r.comm_pmax_MW), pmax_time: r.comm_pmax_time || '', energy_gwh: numOrNull(r.comm_energy_GWh) },
+          generator: { pmax_mw: numOrNull(r.gen_pmax_MW), pmax_time: r.gen_pmax_time || '', energy_gwh: numOrNull(r.gen_energy_GWh) },
+          breakdown: opsCols.map(([k, col]) => ({ key: k, label: HTD_ACT_LABELS[k] || k, energy_gwh: numOrNull(r[col]) })).filter(x => x.energy_gwh != null),
+        });
+      });
+      htdOpsDays = Array.from(htdOpsMap.keys()).sort();
     }
 
     const q = new URLSearchParams(location.search);
