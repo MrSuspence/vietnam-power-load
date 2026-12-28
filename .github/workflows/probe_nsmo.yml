@@ -1,0 +1,55 @@
+name: 探測 NSMO 端點範例（手動一次）
+
+on:
+  workflow_dispatch:
+    inputs:
+      d1:
+        description: "BCSX/NLTT 報表日期（yyyy-mm-dd，留空預設昨天）"
+        required: false
+        default: ""
+      d0:
+        description: "HTĐ/TTĐ 運轉日期（yyyy-mm-dd，留空預設今天）"
+        required: false
+        default: ""
+      hist:
+        description: "歷史回溯測試日期（yyyy-mm-dd，留空預設 30 天前）"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: self-hosted
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: 抓取全部 15 個 NSMO 端點範例
+        env:
+          PROBE_D1: ${{ github.event.inputs.d1 }}
+          PROBE_D0: ${{ github.event.inputs.d0 }}
+          PROBE_HIST: ${{ github.event.inputs.hist }}
+        run: |
+          $argsList = @("-u", "scripts/probe_nsmo.py", "--out", "probe_samples")
+          if ($env:PROBE_D1)   { $argsList += @("--d1",   $env:PROBE_D1) }
+          if ($env:PROBE_D0)   { $argsList += @("--d0",   $env:PROBE_D0) }
+          if ($env:PROBE_HIST) { $argsList += @("--hist", $env:PROBE_HIST) }
+          python @argsList
+
+      - name: 上傳範例檔為 Artifact（不污染儲存庫與 EXCEL_DIR）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsmo-probe-samples
+          path: probe_samples
+          retention-days: 14
