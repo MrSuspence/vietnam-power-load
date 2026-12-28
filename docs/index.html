@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>越南國家電力系統負載圖表</title>
-<meta name="description" content="越南國家電力系統 30 分鐘負載與發電結構儀表板，資料取自 NSMO，每日自動更新。">
+<title>越南國家電力系統綜合儀表板</title>
+<meta name="description" content="越南國家電力系統負載、發電結構、再生能源、總裝置容量與邊際電價儀表板，資料取自 NSMO，每日自動更新。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap" rel="stylesheet">
@@ -12,39 +12,42 @@
 <style>
 :root{
   --bg:#f7f6f2;--panel:#ffffff;--fg:#1f1e1b;--muted:#6b6862;--line:#e4e1da;--grid:#eeebe5;--axis:#c9c5bc;
-  --c1:#1f6fd1;--c2:#d9822b;--c3:#2e9e6a;--c4:#8a5cc2;--mutedline:#c4c0b8;--ref:#9a968e;
-  --up:#b4442f;--down:#2e7d4f;--shadow:0 6px 24px rgba(0,0,0,.08);
+  --c1:#1f6fd1;--c2:#d9822b;--c3:#2e9e6a;--c4:#8a5cc2;--c5:#c94c4c;--mutedline:#c4c0b8;--ref:#9a968e;
+  --up:#b4442f;--down:#2e7d4f;--accent-bg:#eef4fc;--shadow:0 6px 24px rgba(0,0,0,.08);
   --sans:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --serif:"Source Serif 4",Georgia,serif;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#161614;--panel:#1f1f1c;--fg:#ecebe6;--muted:#a19d95;--line:#33322e;--grid:#2a2926;--axis:#4a4843;
-    --c1:#5b9cf0;--c2:#f0a35a;--c3:#4fc28c;--c4:#b08ae6;--mutedline:#4d4b46;--ref:#7d7a73;--up:#f07a62;--down:#5ccf8a;--shadow:0 6px 24px rgba(0,0,0,.4)}
+    --c1:#5b9cf0;--c2:#f0a35a;--c3:#4fc28c;--c4:#b08ae6;--c5:#ef7a7a;--mutedline:#4d4b46;--ref:#7d7a73;
+    --up:#f07a62;--down:#5ccf8a;--accent-bg:#223042;--shadow:0 6px 24px rgba(0,0,0,.4)}
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.45}
-.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:18px}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:16px}
 h1{font-family:var(--serif);font-weight:400;font-size:clamp(1.6rem,3.2vw,2.2rem);margin:0;line-height:1.15}
-.sub{color:var(--muted);margin:6px 0 0;max-width:70ch}
+.sub{color:var(--muted);margin:6px 0 0;max-width:80ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.tabs button{border-radius:999px;padding:7px 14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:.88rem;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.bar label{font-size:.85rem;color:var(--muted)}
+.bar label,.bar .hint{font-size:.82rem;color:var(--muted)}
 button,input[type=date]{font:inherit;font-size:.85rem;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);cursor:pointer}
 input[type=date]{color-scheme:light dark}
-button[aria-pressed=true]{border-color:var(--fg);font-weight:600}
+button[aria-pressed=true]{border-color:var(--fg);background:var(--accent-bg);font-weight:600}
 button:disabled{opacity:.4;cursor:default}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:12px}
 .card,.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
 .kpi .lb{font-size:.8rem;color:var(--muted)}
-.kpi .v{font-family:var(--serif);font-size:1.9rem;font-variant-numeric:tabular-nums;margin-top:4px;line-height:1.1}
-.kpi .v small{font-family:var(--sans);font-size:.78rem;color:var(--muted);margin-left:4px}
-.kpi .n{font-size:.8rem;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
-.up{color:var(--up)}.down{color:var(--down)}
+.kpi .v{font-family:var(--serif);font-size:1.78rem;font-variant-numeric:tabular-nums;margin-top:4px;line-height:1.1}
+.kpi .v small{font-family:var(--sans);font-size:.76rem;color:var(--muted);margin-left:4px}
+.kpi .n{font-size:.78rem;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:12px}
 .card h2{font-size:1.02rem;font-weight:600;margin:0}
 .card .note{font-size:.8rem;color:var(--muted);margin:4px 0 10px}
 .card .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px}
-.chart{position:relative;min-height:300px}
-.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted);margin-bottom:6px}
+.chart{position:relative;min-height:280px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;color:var(--muted);margin-bottom:6px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px}
 .legend i.sq{width:10px;height:10px}
@@ -57,103 +60,288 @@ svg text{font-family:var(--sans)}
 .axis path,.axis line{stroke:var(--axis)}
 .gridl line{stroke:var(--grid)}
 .gridl path{display:none}
-.tbl{overflow:auto;max-height:420px}
-table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+.tbl{overflow:auto;max-height:440px}
+table{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
 th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--muted);font-weight:500;position:sticky;top:0;background:var(--panel)}
-tr.sel td{font-weight:600}
-footer{font-size:.8rem;color:var(--muted)}
+tr.sel td,tr.tot td{font-weight:600;background:var(--accent-bg)}
+.tabpanel[hidden]{display:none!important}
+.stack{display:flex;flex-direction:column;gap:12px}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:.75rem;color:var(--muted)}
+.msg{padding:32px 12px;text-align:center;color:var(--muted);font-size:.88rem}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:10px;margin-bottom:10px}
+.kv div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kv b{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums;margin-top:2px}
+footer{font-size:.8rem;color:var(--muted);line-height:1.55}
 footer a{color:inherit}
-.msg{padding:40px 0;text-align:center;color:var(--muted)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>越南國家電力系統負載圖表</h1>
+    <h1>越南國家電力系統綜合儀表板</h1>
     <p class="sub" id="takeaway">資料載入中…</p>
   </header>
+
+  <nav class="tabs" role="tablist" aria-label="儀表板分頁">
+    <button role="tab" data-tab="bcsx" aria-selected="true">負載與發電（BCSX）</button>
+    <button role="tab" data-tab="nltt" aria-selected="false">再生能源（NLTT）</button>
+    <button role="tab" data-tab="htd" aria-selected="false">電力系統與裝置容量（HTĐ）</button>
+    <button role="tab" data-tab="ttd" aria-selected="false">電力市場（TTĐ）</button>
+  </nav>
 
   <div class="bar">
     <button id="prev" aria-label="前一天">‹</button>
     <input type="date" id="pick" aria-label="選擇日期">
     <button id="next" aria-label="後一天">›</button>
     <button id="last">最新日期</button>
+    <span class="hint" id="dateHint"></span>
   </div>
 
-  <section class="kpis" id="kpis"></section>
+  <!-- ================= TAB 1: BCSX ================= -->
+  <main id="tab-bcsx" class="tabpanel stack">
+    <section class="kpis" id="kpis-bcsx"></section>
 
-  <div class="grid">
-    <div class="card">
-      <h2>日負載曲線－全國</h2>
-      <p class="note">30 分鐘區間，單位 MW。與前一日及上週同星期幾比較。</p>
-      <div class="legend" id="lg1"></div>
-      <div class="chart" id="c1"></div>
-    </div>
-    <div class="card">
-      <h2>分區負載</h2>
-      <p class="note">北－中－南堆疊長條圖，30 分鐘區間，單位 MW。</p>
-      <div class="legend" id="lg2"></div>
-      <div class="chart" id="c2"></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="head">
-      <div>
-        <h2>每日最高／最低負載（Pmax – Pmin）</h2>
-        <p class="note">全國，單位 MW。點擊圖表可切換日期。</p>
-      </div>
-      <div class="bar" id="ranges"></div>
-    </div>
-    <div class="legend" id="lg3"></div>
-    <div class="chart" id="c3"></div>
-  </div>
-
-  <section id="sec-nguon" hidden style="display:flex;flex-direction:column;gap:12px">
     <div class="grid">
       <div class="card">
-        <h2>逐時發電結構</h2>
-        <p class="note">依電源類型之發電出力，30 分鐘區間，單位 MW（堆疊面積圖）。</p>
-        <div class="legend" id="lg4"></div>
-        <div class="chart" id="c4"></div>
+        <h2>日負載曲線－全國</h2>
+        <p class="note">30 分鐘區間，單位 MW。與前一日及上週同星期幾比較。</p>
+        <div class="legend" id="lg1"></div>
+        <div class="chart" id="c1"></div>
       </div>
       <div class="card">
-        <h2>當日各類電源發電量</h2>
-        <p class="note">選定日期之各電源發電量（GWh）及占比。</p>
-        <div class="chart" id="c5" style="min-height:0"></div>
+        <h2>分區負載</h2>
+        <p class="note">北－中－南堆疊長條圖，30 分鐘區間，單位 MW。</p>
+        <div class="legend" id="lg2"></div>
+        <div class="chart" id="c2"></div>
       </div>
     </div>
+
     <div class="card">
       <div class="head">
         <div>
-          <h2>每日各類電源發電量趨勢</h2>
-          <p class="note">連動上方 Pmax – Pmin 圖表的時間範圍。點擊圖表可切換日期。</p>
+          <h2>每日最高／最低負載（Pmax – Pmin）</h2>
+          <p class="note">全國，單位 MW。點擊圖表可切換日期。</p>
         </div>
-        <div class="bar" id="mixmode"></div>
+        <div class="bar" id="ranges-bcsx"></div>
       </div>
-      <div class="legend" id="lg6"></div>
-      <div class="chart" id="c6"></div>
+      <div class="legend" id="lg3"></div>
+      <div class="chart" id="c3"></div>
     </div>
-  </section>
 
-  <div class="grid">
+    <section id="sec-nguon" class="stack" hidden>
+      <div class="grid">
+        <div class="card">
+          <h2>逐時發電結構</h2>
+          <p class="note">依電源類型之發電出力，30 分鐘區間，單位 MW（堆疊面積圖）。</p>
+          <div class="legend" id="lg4"></div>
+          <div class="chart" id="c4"></div>
+        </div>
+        <div class="card">
+          <h2>當日各類電源發電量（由 30 分鐘出力積分）</h2>
+          <p class="note">選定日期之各電源發電量（GWh）及占比。</p>
+          <div class="chart" id="c5" style="min-height:0"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="head">
+          <div>
+            <h2>每日各類電源發電量趨勢</h2>
+            <p class="note">連動上方 Pmax – Pmin 圖表的時間範圍。點擊圖表可切換日期。</p>
+          </div>
+          <div class="bar" id="mixmode"></div>
+        </div>
+        <div class="legend" id="lg6"></div>
+        <div class="chart" id="c6"></div>
+      </div>
+    </section>
+
+    <div class="grid" id="sec-bcsx-snap" hidden>
+      <div class="card">
+        <div class="head">
+          <h2>各類電源發電量占比（NSMO 分布統計）</h2>
+          <span class="pill" id="bcsxSnapDate1"></span>
+        </div>
+        <p class="note">單位 MWh（NSMO 網頁誤標為 tr.kWh，經比對 API 實際回傳值為當日 MWh）。</p>
+        <div class="chart" id="c-bcsx-type" style="min-height:0"></div>
+      </div>
+      <div class="card">
+        <div class="head">
+          <h2>各發電業主發電量占比（NSMO 分布統計）</h2>
+          <span class="pill" id="bcsxSnapDate2"></span>
+        </div>
+        <p class="note">單位 MWh（EVN、EVNGENCO 1–3、PVN、TKV、BOT、JSC、進口與其他）。</p>
+        <div class="chart" id="c-bcsx-owner" style="min-height:0"></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>每月彙總</h2>
+        <p class="note">當月全國 Pmax、Pmin；用電量由 30 分鐘負載積分計算（ΣP × 0.5 h）。</p>
+        <div class="tbl"><table id="tbm"><thead><tr>
+          <th>月份</th><th>Pmax (MW)</th><th>日期／時間</th><th>Pmin (MW)</th><th>平均負載 (MW)</th><th>A (GWh)</th><th>天數</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>每日彙總</h2>
+        <p class="note">點擊任一列可切換日期。</p>
+        <div class="tbl"><table id="tbd"><thead><tr>
+          <th>日期</th><th>Pmax</th><th>時間</th><th>Pmin</th><th>時間</th><th>平均負載</th><th>A (GWh)</th><th>Ptb/Pmax</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= TAB 2: NLTT ================= -->
+  <main id="tab-nltt" class="tabpanel stack" hidden>
+    <section class="kpis" id="kpis-nltt"></section>
+
     <div class="card">
-      <h2>每月彙總</h2>
-      <p class="note">當月全國 Pmax、Pmin；用電量由 30 分鐘負載積分計算（ΣP × 0.5 h）。</p>
-      <div class="tbl"><table id="tbm"><thead><tr>
-        <th>月份</th><th>Pmax (MW)</th><th>日期／時間</th><th>Pmin (MW)</th><th>平均負載 (MW)</th><th>A (GWh)</th><th>天數</th>
+      <div class="head">
+        <div>
+          <h2>屋頂型太陽光電出力（五大配電公司）</h2>
+          <p class="note">EVNHCMC、EVNHANOI、EVNCPC、EVNSPC、EVNNPC 30 分鐘出力（MW）。</p>
+        </div>
+        <div class="bar" id="mtmn-mode"></div>
+      </div>
+      <div class="legend" id="lg-mtmn"></div>
+      <div class="chart" id="c-mtmn"></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="head">
+          <div>
+            <h2>每日再生能源發電量與最大出力趨勢</h2>
+            <p class="note">堆疊長條為發電量（GWh），紅線為含屋頂光電 Pmax（MW）。點擊長條切換日期。</p>
+          </div>
+          <div class="bar" id="ranges-nltt"></div>
+        </div>
+        <div class="legend" id="lg-nltt-tr"></div>
+        <div class="chart" id="c-nltt-tr"></div>
+      </div>
+      <div class="card">
+        <div class="head">
+          <h2>再生能源電廠座數分布</h2>
+          <span class="pill" id="nlttPlantPill"></span>
+        </div>
+        <p class="note">來自 NSMO 再生能源週報快照（單位：座，非裝置容量 MW）。</p>
+        <div class="chart" id="c-nltt-plants" style="min-height:0"></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>選定日期再生能源運轉明細</h2>
+        <p class="note">商轉裝置容量（P COD）不含屋頂型光電；容量因數 = 發電量 ÷ (P COD × 24h)。</p>
+        <div class="tbl"><table id="tb-nltt-day"><thead><tr>
+          <th>電源類型</th><th>P max (MW)</th><th>P COD (MW)</th><th>發電量 (GWh)</th><th>估算容量因數</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>每日再生能源歷史表</h2>
+        <p class="note">點擊任一列切換日期。</p>
+        <div class="tbl"><table id="tb-nltt-all"><thead><tr>
+          <th>日期</th><th>地面光電</th><th>風電</th><th>屋頂(商轉)</th><th>屋頂(發電端)</th><th>生質能</th><th>P COD (MW)</th><th>含屋頂 Pmax</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= TAB 3: HTĐ ================= -->
+  <main id="tab-htd" class="tabpanel stack" hidden>
+    <section class="kpis" id="kpis-htd"></section>
+
+    <div class="card">
+      <div class="head">
+        <div>
+          <h2>全國總裝置容量與預計尖離峰調度（TTDCongSuatHD）</h2>
+          <p class="note" id="capNote">包含全部電源類型之總裝置容量（MW）、占比、午間低谷與晚間尖峰預計調度出力。</p>
+        </div>
+        <span class="pill" id="capDatePill"></span>
+      </div>
+      <div class="tbl"><table id="tb-cap"><thead><tr>
+        <th>電源類型</th><th>總裝置容量 (MW)</th><th>裝置占比</th><th>午間低谷預計調度 (MW)</th><th>晚間尖峰預計調度 (MW)</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
+
     <div class="card">
-      <h2>每日彙總</h2>
-      <p class="note">點擊任一列可切換日期。</p>
-      <div class="tbl"><table id="tbd"><thead><tr>
-        <th>日期</th><th>Pmax</th><th>時間</th><th>Pmin</th><th>時間</th><th>平均負載</th><th>A (GWh)</th><th>Ptb/Pmax</th>
+      <h2>預測負載 vs 實際負載（30 分鐘）</h2>
+      <p class="note">實線為 HTĐ 預測負載（系統／北／中／南），虛線為 BCSX 實際全國負載（若有該日資料）。</p>
+      <div class="legend" id="lg-fc"></div>
+      <div class="chart" id="c-fc"></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="head">
+          <h2>實際尖離峰調度出力對照（HTDCongSuatHD）</h2>
+          <span class="pill" id="htdActPill"></span>
+        </div>
+        <p class="note">最新快照（NSMO 實際回傳為 D-1 日報；負值代表抽蓄或廠內用電淨耗）。</p>
+        <div class="tbl"><table id="tb-htd-act"><thead><tr>
+          <th>項目</th><th>午間低谷 (MW)</th><th>晚間尖峰 (MW)</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="head">
+          <h2>系統電源結構快照（GetChartNguonDien）</h2>
+          <span class="pill">無日期參數快照</span>
+        </div>
+        <p class="note">不含屋頂型光電；可與上方 99+ GW 總裝置容量表對照。</p>
+        <div class="chart" id="c-htd-mix" style="min-height:0"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="head">
+        <div>
+          <h2>日運轉參數摘要（HTDThongSoVH）</h2>
+          <p class="note">區分「商轉推估」與「發電端推估」兩種屋頂光電口徑。</p>
+        </div>
+        <span class="pill" id="htdOpsPill"></span>
+      </div>
+      <div class="kv" id="htd-ops-kv"></div>
+      <div class="chart" id="c-htd-ops" style="min-height:0"></div>
+    </div>
+  </main>
+
+  <!-- ================= TAB 4: TTĐ ================= -->
+  <main id="tab-ttd" class="tabpanel stack" hidden>
+    <section class="kpis" id="kpis-ttd"></section>
+
+    <div class="card">
+      <h2>區域邊際電價（30 分鐘）</h2>
+      <p class="note">系統與北／中／南區域邊際電價，單位：越南盾／度（đ/kWh）。</p>
+      <div class="legend" id="lg-pr"></div>
+      <div class="chart" id="c-pr"></div>
+    </div>
+
+    <div class="card">
+      <div class="head">
+        <div>
+          <h2>每日邊際電價趨勢（系統）</h2>
+          <p class="note">顯示每日最高、平均與最低邊際電價（đ/kWh）。點擊圖表切換日期。</p>
+        </div>
+        <div class="bar" id="ranges-ttd"></div>
+      </div>
+      <div class="legend" id="lg-pr-tr"></div>
+      <div class="chart" id="c-pr-tr"></div>
+    </div>
+
+    <div class="card">
+      <div class="head">
+        <h2>預計尖離峰調度出力參考（TTDCongSuatHD）</h2>
+        <span class="pill" id="ttdCapPill"></span>
+      </div>
+      <p class="note">同步顯示總裝置容量與午間低谷／晚間尖峰預計調度出力（MW）。</p>
+      <div class="tbl"><table id="tb-ttd-cap"><thead><tr>
+        <th>電源類型</th><th>總裝置容量 (MW)</th><th>午間低谷預計調度 (MW)</th><th>晚間尖峰預計調度 (MW)</th>
       </tr></thead><tbody></tbody></table></div>
     </div>
-  </div>
+  </main>
 
   <footer id="foot">資料來源：<a href="https://www.nsmo.vn/dashboard/tonghop" target="_blank" rel="noopener">NSMO－越南國家電力系統與電力市場調度營運公司</a>。</footer>
 </div>
@@ -162,8 +350,8 @@ footer a{color:inherit}
 (function(){
   const $ = id => document.getElementById(id);
   const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const VI = d3.formatLocale({ decimal: '.', thousands: ',', grouping: [3], currency: ['', ' ₫'] });
-  const fmt0 = VI.format(',.0f'), fmt1 = VI.format(',.1f'), pct = VI.format('.1%');
+  const FMT = d3.formatLocale({ decimal: '.', thousands: ',', grouping: [3], currency: ['', ' ₫'] });
+  const fmt0 = FMT.format(',.0f'), fmt1 = FMT.format(',.1f'), fmt2 = FMT.format(',.2f'), pct = FMT.format('.1%');
   const WD = ['週日','週一','週二','週三','週四','週五','週六'];
   const toD = s => new Date(s + 'T00:00:00Z');
   const wd = s => WD[toD(s).getUTCDay()];
@@ -174,11 +362,11 @@ footer a{color:inherit}
   const hLab = h => String(Math.floor(h)).padStart(2,'0') + ':' + String(Math.round((h%1)*60)).padStart(2,'0');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const clean = g => g.attr('font-size', null).attr('font-family', null);
+  const numOrNull = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
+
   const REG = [['bac','北部','--c1'],['trung','中部','--c2'],['nam','南部','--c3']];
   const RANGES = [['30天',30],['90天',90],['今年以來','ytd'],['全部',0]];
-
-  let byDay, days, stats, statMap, sel, range = 90;
-  let ccDay = null, ccStat = null, mixPct = false;
+  const NLTT_RANGES = [['7天',7],['30天',30],['90天',90],['全部',0]];
   const SRC = [
     ['nd_than','燃煤發電','#6b7a8f'],
     ['tbk_khi','燃氣渦輪（天然氣）','#e0a32b'],
@@ -194,7 +382,79 @@ footer a{color:inherit}
     ['mt_mai_nha','屋頂型光電','#f5944a'],
     ['khac_chua_phan_loai','其他（未分類）','#c9c3d6']
   ];
-  const NLTT = ['sinh_khoi','dien_gio','mt_farm','mt_mai_nha'];
+  const NLTT_KEYS = ['sinh_khoi','dien_gio','mt_farm','mt_mai_nha'];
+  const MTMN_UTILS = [
+    ['EVNSPC','EVNSPC（南部）','#8a5cc2'],
+    ['EVNCPC','EVNCPC（中部）','#d9822b'],
+    ['EVNHCMC','EVNHCMC（胡志明市）','#1f6fd1'],
+    ['EVNNPC','EVNNPC（北部）','#2e9e6a'],
+    ['EVNHANOI','EVNHANOI（河內）','#9c6b3a']
+  ];
+  const CAP_ORDER = ['total','coal','hydro','gas','solar_farm','wind','solar_rooftop','oil','biomass','other'];
+  const CAP_LABELS = {
+    total:'全國合計', hydro:'水力發電', coal:'燃煤發電', gas:'燃氣發電', oil:'燃油發電',
+    biomass:'生質能', solar_farm:'地面型光電', wind:'風力發電', solar_rooftop:'屋頂型光電', other:'其他'
+  };
+  const PALETTE = ['#1f6fd1','#2e9e6a','#d9822b','#8a5cc2','#22a99f','#e0a32b','#6b7a8f','#c94c4c','#6e9e3a','#9c6b3a'];
+
+  let tab = 'bcsx';
+  let selByTab = { bcsx: null, nltt: null, htd: null, ttd: null };
+  let bcsxRange = 90, nlttRange = 30, ttdRange = 30, mixPct = false, mtmnWeek = true;
+
+  // Datasets
+  let byDay = new Map(), days = [], stats = [], statMap = new Map();
+  let ccDay = null, ccStat = null;
+  let nlttRows = [], nlttMap = new Map(), nlttDays = [];
+  let mtmnByDay = new Map(), mtmnDays = [];
+  let fcByDay = new Map(), fcDays = [];
+  let prByDay = new Map(), prDays = [], prStats = [], prStatMap = new Map();
+  let capByDay = new Map(), capDays = [];
+  let snap = null, meta = null, metaExtra = null;
+
+  function activeDays(){
+    if (tab === 'bcsx') return days;
+    if (tab === 'nltt') return nlttDays.length ? nlttDays : mtmnDays;
+    if (tab === 'htd') {
+      const s = new Set([...fcDays, ...capDays]);
+      return Array.from(s).sort();
+    }
+    if (tab === 'ttd') return prDays.length ? prDays : capDays;
+    return days;
+  }
+
+  function curSel(){
+    const ds = activeDays();
+    if (!ds.length) return null;
+    if (selByTab[tab] && ds.includes(selByTab[tab])) return selByTab[tab];
+    return ds[ds.length - 1];
+  }
+
+  function updateUrl(){
+    const u = new URL(location.href);
+    u.searchParams.set('tab', tab);
+    const s = curSel();
+    if (s) u.searchParams.set('ngay', s);
+    history.replaceState(null, '', u);
+  }
+
+  function setDate(d){
+    const ds = activeDays();
+    if (!ds.includes(d)) return;
+    selByTab[tab] = d;
+    render();
+  }
+
+  function setTab(t){
+    if (!['bcsx','nltt','htd','ttd'].includes(t)) return;
+    tab = t;
+    document.querySelectorAll('.tabs button').forEach(b => {
+      b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false');
+    });
+    document.querySelectorAll('.tabpanel').forEach(p => {
+      p.hidden = p.id !== 'tab-' + tab;
+    });
+    render();
+  }
 
   function tipAt(tip, box, html, x, y){
     tip.innerHTML = html; tip.style.display = 'block';
@@ -203,39 +463,91 @@ footer a{color:inherit}
     tip.style.left = left + 'px'; tip.style.top = Math.max(0, y - h/2) + 'px';
   }
 
-  function computeStats(){
-    stats = days.map(ngay => {
-      const rs = byDay.get(ngay);
-      const mx = d3.greatest(rs, r => r.p), mn = d3.least(rs, r => r.p);
-      const s = d3.sum(rs, r => r.p);
-      return { ngay, pmax: mx.p, gmax: mx.gio, pmin: mn.p, gmin: mn.gio, ptb: s/rs.length, a: s*0.5/1000,
-        bacMax: d3.max(rs, r => r.bac), trungMax: d3.max(rs, r => r.trung), namMax: d3.max(rs, r => r.nam) };
-    });
-    statMap = new Map(stats.map(s => [s.ngay, s]));
+  function chartBox(el, H){
+    el.innerHTML = '';
+    const W = Math.max(300, el.clientWidth || 600);
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).style('display','block');
+    const tip = document.createElement('div'); tip.className = 'tip'; el.appendChild(tip);
+    return { W, svg, tip, sx: () => (el.clientWidth || W) / W };
   }
 
-  function select(d){ if (!byDay.has(d)) return; sel = d; render(); }
+  function yAxes(svg, y, W, H, m, fmtFn){
+    svg.append('g').attr('class','gridl').attr('transform',`translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W-m.l-m.r)).tickFormat('')).call(clean);
+    svg.append('g').attr('class','axis').attr('transform',`translate(${m.l},0)`)
+      .call(d3.axisLeft(y).ticks(5).tickFormat(fmtFn || fmt0)).call(clean);
+  }
+
+  function renderHBar(el, rows, unit, totalOverride, fmtFn, emptyMsg){
+    el.innerHTML = '';
+    const list = (rows || []).filter(r => r.v > 0.01).sort((a, b) => b.v - a.v);
+    if (!list.length) { el.innerHTML = `<div class="msg">${emptyMsg || '尚無資料。'}</div>`; return; }
+    const tot = totalOverride != null ? totalOverride : d3.sum(list, r => r.v);
+    const f = fmtFn || fmt1;
+    const W = Math.max(300, el.clientWidth || 480), rh = 28, m = {t:4,r:148,b:4,l:148}, H = m.t + m.b + list.length * rh;
+    const svg = d3.select(el).append('svg').attr('width','100%').attr('viewBox',`0 0 ${W} ${H}`).style('display','block');
+    const x = d3.scaleLinear([0, d3.max(list, r => r.v)], [m.l, W - m.r]);
+    const g = svg.selectAll('g').data(list).join('g').attr('transform', (r, i) => `translate(0,${m.t + i * rh})`);
+    g.append('text').attr('x', m.l - 8).attr('y', rh/2).attr('dy','0.35em').attr('text-anchor','end')
+      .attr('font-size', 12).attr('fill', cssv('--fg')).text(r => r.lab);
+    g.append('rect').attr('x', m.l).attr('y', 6).attr('height', rh - 12).attr('rx', 4)
+      .attr('width', r => Math.max(1, x(r.v) - m.l)).attr('fill', (r, i) => r.col || PALETTE[i % PALETTE.length]);
+    g.append('text').attr('x', r => x(r.v) + 6).attr('y', rh/2).attr('dy','0.35em').attr('font-size', 12)
+      .attr('fill', cssv('--muted')).text(r => `${f(r.v)} ${unit}${tot > 0 ? ' · ' + pct(r.v / tot) : ''}`);
+    el.insertAdjacentHTML('beforeend', `<div class="note" style="margin-top:6px">合計：${f(tot)} ${unit}。</div>`);
+  }
 
   function renderControls(){
+    const ds = activeDays(), s = curSel();
     const pick = $('pick');
-    pick.min = days[0]; pick.max = days[days.length-1]; pick.value = sel;
-    const i = days.indexOf(sel);
-    $('prev').disabled = i <= 0; $('next').disabled = i >= days.length - 1;
-    $('ranges').innerHTML = '';
-    RANGES.forEach(([lab, v]) => {
-      const b = document.createElement('button'); b.textContent = lab; b.setAttribute('aria-pressed', v === range);
-      b.onclick = () => { range = v; render(); };
-      $('ranges').appendChild(b);
-    });
+    if (ds.length) {
+      pick.disabled = false; pick.min = ds[0]; pick.max = ds[ds.length-1]; pick.value = s;
+      const i = ds.indexOf(s);
+      $('prev').disabled = i <= 0; $('next').disabled = i >= ds.length - 1; $('last').disabled = i === ds.length - 1;
+      $('dateHint').textContent = `資料區間：${dmy(ds[0])} – ${dmy(ds[ds.length-1])}（共 ${ds.length} 天）`;
+    } else {
+      pick.disabled = true; $('prev').disabled = true; $('next').disabled = true; $('last').disabled = true;
+      $('dateHint').textContent = '此分頁尚無資料，待 runner 抓取後自動顯示。';
+    }
+    updateUrl();
   }
 
   function delta(cur, ref){
-    if (ref == null) return '';
+    if (ref == null || !ref) return '';
     const r = cur/ref - 1;
     return `<span>${r >= 0 ? '+' : ''}${pct(r)}</span>`;
   }
 
-  function renderKpis(){
+  function kpiHtml(items){
+    return items.map(([lb, v, u, n]) =>
+      `<div class="kpi"><div class="lb">${lb}</div><div class="v">${v}<small>${u || ''}</small></div><div class="n">${n || ''}</div></div>`).join('');
+  }
+
+  function rangeButtons(elId, defs, curVal, onPick){
+    const box = $(elId); box.innerHTML = '';
+    defs.forEach(([lab, v]) => {
+      const b = document.createElement('button'); b.textContent = lab;
+      b.setAttribute('aria-pressed', v === curVal);
+      b.onclick = () => onPick(v);
+      box.appendChild(b);
+    });
+  }
+
+  function sliceByRange(arr, sel, r){
+    if (!arr.length || r === 0) return arr;
+    if (r === 'ytd') return arr.filter(s => s.ngay.slice(0,4) === sel.slice(0,4) && s.ngay <= sel);
+    const start = addDays(sel, -(r - 1));
+    return arr.filter(s => s.ngay >= start && s.ngay <= sel);
+  }
+
+  // ---------------- TAB 1: BCSX ----------------
+  function renderBcsx(){
+    const sel = curSel();
+    if (!sel || !statMap.has(sel)) {
+      $('takeaway').textContent = '尚無 BCSX 負載資料。';
+      $('kpis-bcsx').innerHTML = '';
+      return;
+    }
     const s = statMap.get(sel);
     const w = statMap.get(addDays(sel, -7)), y = statMap.get(addDays(sel, -1));
     const wl = w ? `（較 ${dm(w.ngay)} ${wd(w.ngay)}）` : '';
@@ -250,33 +562,23 @@ footer a{color:inherit}
     ];
     const cs = ccStat && ccStat.get(sel);
     if (cs) {
-      const sh = NLTT.reduce((a, k) => a + cs[k], 0) / cs.tot;
-      items.push(['再生能源占比', VI.format('.1f')(sh * 100), '%',
+      const sh = NLTT_KEYS.reduce((a, k) => a + cs[k], 0) / cs.tot;
+      items.push(['再生能源占比', FMT.format('.1f')(sh * 100), '%',
         `風力 ${pct(cs.dien_gio/cs.tot)} · 光電 ${pct((cs.mt_farm + cs.mt_mai_nha)/cs.tot)} · 水力 ${pct(cs.thuy_dien/cs.tot)}`]);
     }
-    $('kpis').innerHTML = items.map(([lb, v, u, n]) =>
-      `<div class="kpi"><div class="lb">${lb}</div><div class="v">${v}<small>${u}</small></div><div class="n">${n}</div></div>`).join('');
+    $('kpis-bcsx').innerHTML = kpiHtml(items);
     $('takeaway').innerHTML = `${dmy(sel)}（${wd(sel)}）：全國 Pmax <b>${fmt0(s.pmax)} MW</b>（${s.gmax}），Pmin ${fmt0(s.pmin)} MW（${s.gmin}），日用電量約 ${fmt1(s.a)} GWh。`;
+
+    rangeButtons('ranges-bcsx', RANGES, bcsxRange, v => { bcsxRange = v; renderBcsx(); });
+    drawDayLoad(sel); drawRegionLoad(sel); drawLoadTrend(sel);
+    if (ccDay) { drawMixHour(sel); drawMixDay(sel); drawMixTrend(sel); }
+    renderBcsxSnap();
+    renderBcsxTables(sel);
   }
 
-  function chartBox(el, H, m){
-    el.innerHTML = '';
-    const W = Math.max(300, el.clientWidth);
-    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).style('display','block');
-    const tip = document.createElement('div'); tip.className = 'tip'; el.appendChild(tip);
-    return { W, svg, tip, sx: () => el.clientWidth / W };
-  }
-
-  function yAxes(svg, y, W, H, m){
-    svg.append('g').attr('class','gridl').attr('transform',`translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(5).tickSize(-(W-m.l-m.r)).tickFormat('')).call(clean);
-    svg.append('g').attr('class','axis').attr('transform',`translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(5).tickFormat(fmt0)).call(clean);
-  }
-
-  function chartDay(){
+  function drawDayLoad(sel){
     const el = $('c1'), H = 300, m = {t:14,r:16,b:28,l:58};
-    const { W, svg, tip, sx } = chartBox(el, H, m);
+    const { W, svg, tip, sx } = chartBox(el, H);
     const series = [
       { d: addDays(sel,-7), lab: `${dm(addDays(sel,-7))} ${wd(addDays(sel,-7))}（上週）`, col: cssv('--mutedline'), dash: '4 3', w: 1.5 },
       { d: addDays(sel,-1), lab: `${dm(addDays(sel,-1))} ${wd(addDays(sel,-1))}`, col: cssv('--ref'), dash: null, w: 1.5 },
@@ -292,7 +594,7 @@ footer a{color:inherit}
     series.forEach(s => svg.append('path').datum(byDay.get(s.d)).attr('d', line).attr('fill','none')
       .attr('stroke', s.col).attr('stroke-width', s.w).attr('stroke-dasharray', s.dash)
       .attr('stroke-linejoin','round').attr('stroke-linecap','round'));
-    const cur = byDay.get(sel), st = statMap.get(sel);
+    const cur = byDay.get(sel);
     [[d3.greatest(cur, r => r.p), 'Pmax', -9], [d3.least(cur, r => r.p), 'Pmin', 17]].forEach(([r, t, dy]) => {
       svg.append('circle').attr('cx', x(r.h)).attr('cy', y(r.p)).attr('r', 4).attr('fill', cssv('--c1'));
       const tx = svg.append('text').attr('y', y(r.p) + dy).attr('text-anchor','middle').attr('font-size', 12)
@@ -320,9 +622,9 @@ footer a{color:inherit}
       .on('mouseleave', () => { tip.style.display='none'; rule.style('display','none'); dots.forEach(d => d.style('display','none')); });
   }
 
-  function chartRegion(){
+  function drawRegionLoad(sel){
     const el = $('c2'), H = 300, m = {t:14,r:16,b:28,l:58};
-    const { W, svg, tip, sx } = chartBox(el, H, m);
+    const { W, svg, tip } = chartBox(el, H);
     const cur = byDay.get(sel);
     const x = d3.scaleBand(cur.map(r => r.gio), [m.l, W - m.r]).padding(0.18);
     const stk = d3.stack().keys(REG.map(k => k[0])).value((r, k) => r[k] || 0)(cur);
@@ -347,17 +649,10 @@ footer a{color:inherit}
       .on('mouseleave', () => { tip.style.display = 'none'; });
   }
 
-  function rangeStats(){
-    if (range === 0) return stats;
-    if (range === 'ytd') return stats.filter(s => s.ngay.slice(0,4) === sel.slice(0,4) && s.ngay <= sel);
-    const end = sel, start = addDays(sel, -(range - 1));
-    return stats.filter(s => s.ngay >= start && s.ngay <= end);
-  }
-
-  function chartTrend(){
-    const el = $('c3'), H = 300, m = {t:14,r:16,b:28,l:58};
-    const { W, svg, tip, sx } = chartBox(el, H, m);
-    const st = rangeStats().map(s => ({ ...s, dt: toD(s.ngay) }));
+  function drawLoadTrend(sel){
+    const el = $('c3'), H = 290, m = {t:14,r:16,b:28,l:58};
+    const { W, svg, tip, sx } = chartBox(el, H);
+    const st = sliceByRange(stats, sel, bcsxRange).map(s => ({ ...s, dt: toD(s.ngay) }));
     if (!st.length) return;
     const x = d3.scaleUtc(d3.extent(st, s => s.dt), [m.l, W - m.r]);
     const y = d3.scaleLinear([d3.min(st, s => s.pmin) * 0.93, d3.max(st, s => s.pmax) * 1.04], [H - m.b, m.t]).nice();
@@ -367,7 +662,7 @@ footer a{color:inherit}
       .call(d3.axisBottom(x).ticks(W < 520 ? 4 : 8).tickFormat(span > 120 ? d3.utcFormat('%Y/%m') : d3.utcFormat('%m/%d'))).call(clean);
     svg.append('path').datum(st).attr('fill', cssv('--c1')).attr('opacity', 0.08)
       .attr('d', d3.area().x(s => x(s.dt)).y0(s => y(s.pmin)).y1(s => y(s.pmax)));
-    [['pmax','--c1','Pmax'],['pmin','--c4','Pmin']].forEach(([k, c]) =>
+    [['pmax','--c1'],['pmin','--c4']].forEach(([k, c]) =>
       svg.append('path').datum(st).attr('fill','none').attr('stroke', cssv(c)).attr('stroke-width', 2)
         .attr('stroke-linejoin','round').attr('stroke-linecap','round').attr('d', d3.line().x(s => x(s.dt)).y(s => y(s[k]))));
     const cs = st.find(s => s.ngay === sel);
@@ -389,39 +684,20 @@ footer a{color:inherit}
         rule.attr('x1', x(s.dt)).attr('x2', x(s.dt)).style('display', null);
         d1.attr('cx', x(s.dt)).attr('cy', y(s.pmax)).style('display', null);
         d2.attr('cx', x(s.dt)).attr('cy', y(s.pmin)).style('display', null);
-        tipAt(tip, el, `<div class="h">${wd(s.ngay)} ${dmy(s.ngay)}</div>` +
+        tipAt(tip, el, `<div class="h">${dmy(s.ngay)} ${wd(s.ngay)}</div>` +
           `<div><i style="background:${cssv('--c1')}"></i>Pmax: ${fmt0(s.pmax)} MW (${s.gmax})</div>` +
           `<div><i style="background:${cssv('--c4')}"></i>Pmin: ${fmt0(s.pmin)} MW (${s.gmin})</div>` +
           `<div>A: ${fmt1(s.a)} GWh</div>`, x(s.dt) * sx(), y(s.pmax) * sx());
       })
       .on('mouseleave', () => { tip.style.display='none'; rule.style('display','none'); d1.style('display','none'); d2.style('display','none'); })
-      .on('click', ev => { const s = near(ev); if (s) select(s.ngay); });
+      .on('click', ev => { const s = near(ev); if (s) setDate(s.ngay); });
   }
 
-  function renderTables(){
-    const months = d3.groups(stats, s => s.ngay.slice(0,7)).sort((a, b) => d3.descending(a[0], b[0]));
-    $('tbm').querySelector('tbody').innerHTML = months.map(([mo, ss]) => {
-      const mx = d3.greatest(ss, s => s.pmax), mn = d3.least(ss, s => s.pmin);
-      const ptb = d3.sum(ss, s => s.ptb) / ss.length;
-      const cls = mo === sel.slice(0,7) ? ' class="sel"' : '';
-      return `<tr${cls}><td>${mo.slice(0,4)}/${mo.slice(5)}</td><td>${fmt0(mx.pmax)}</td><td>${dm(mx.ngay)} ${mx.gmax}</td>` +
-        `<td>${fmt0(mn.pmin)}</td><td>${fmt0(ptb)}</td><td>${fmt0(d3.sum(ss, s => s.a))}</td><td>${ss.length}</td></tr>`;
-    }).join('');
-    const tb = $('tbd').querySelector('tbody'); tb.innerHTML = '';
-    stats.slice().reverse().forEach(s => {
-      const tr = document.createElement('tr'); if (s.ngay === sel) tr.className = 'sel';
-      tr.style.cursor = 'pointer'; tr.onclick = () => select(s.ngay);
-      [`${dmy(s.ngay)} ${wd(s.ngay)}`, fmt0(s.pmax), s.gmax, fmt0(s.pmin), s.gmin, fmt0(s.ptb), fmt1(s.a), pct(s.ptb/s.pmax)]
-        .forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
-      tb.appendChild(tr);
-    });
-  }
-
-  function chartMixHour(){
+  function drawMixHour(sel){
     const el = $('c4'), H = 300, m = {t:14,r:16,b:28,l:58};
     const cur = ccDay.get(sel);
     if (!cur) { el.innerHTML = '<div class="msg">此日期尚無發電結構資料。</div>'; $('lg4').innerHTML = ''; return; }
-    const { W, svg, tip, sx } = chartBox(el, H, m);
+    const { W, svg, tip, sx } = chartBox(el, H);
     const keys = SRC.map(k => k[0]);
     const stk = d3.stack().keys(keys).value((r, k) => Math.max(0, r[k] || 0))(cur);
     const x = d3.scaleLinear([0.5, 24], [m.l, W - m.r]);
@@ -453,47 +729,27 @@ footer a{color:inherit}
       .on('mouseleave', () => { tip.style.display='none'; rule.style('display','none'); });
   }
 
-  function chartMixDay(){
-    const el = $('c5'); el.innerHTML = '';
+  function drawMixDay(sel){
     const cs = ccStat.get(sel);
-    if (!cs) { el.innerHTML = '<div class="msg">尚無資料。</div>'; return; }
-    const rows = SRC.map(k => ({ k: k[0], lab: k[1], col: k[2], v: cs[k[0]] })).filter(r => r.v > 0.05)
-      .sort((a, b) => b.v - a.v);
-    const W = Math.max(300, el.clientWidth), rh = 26, m = {t:4,r:135,b:4,l:130}, H = m.t + m.b + rows.length * rh;
-    const svg = d3.select(el).append('svg').attr('width','100%').attr('viewBox',`0 0 ${W} ${H}`).style('display','block');
-    const x = d3.scaleLinear([0, d3.max(rows, r => r.v)], [m.l, W - m.r]);
-    const g = svg.selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${m.t + i * rh})`);
-    g.append('text').attr('x', m.l - 8).attr('y', rh/2).attr('dy','0.35em').attr('text-anchor','end')
-      .attr('font-size', 12).attr('fill', cssv('--fg')).text(r => r.lab);
-    g.append('rect').attr('x', m.l).attr('y', 5).attr('height', rh - 10).attr('rx', 4)
-      .attr('width', r => Math.max(1, x(r.v) - m.l)).attr('fill', r => r.col);
-    g.append('text').attr('x', r => x(r.v) + 6).attr('y', rh/2).attr('dy','0.35em').attr('font-size', 12)
-      .attr('fill', cssv('--muted')).text(r => `${fmt1(r.v)} GWh · ${pct(r.v/cs.tot)}`);
-    el.insertAdjacentHTML('beforeend', `<div class="note" style="margin-top:6px">當日總發電量：${fmt1(cs.tot)} GWh。</div>`);
+    if (!cs) { $('c5').innerHTML = '<div class="msg">尚無資料。</div>'; return; }
+    renderHBar($('c5'), SRC.map(k => ({ lab: k[1], col: k[2], v: cs[k[0]] })), 'GWh', cs.tot, fmt1);
   }
 
-  function chartMixTrend(){
-    const el = $('c6'), H = 320, m = {t:14,r:16,b:28,l:58};
-    $('mixmode').innerHTML = '';
-    [['GWh', false], ['%', true]].forEach(([lab, v]) => {
-      const b = document.createElement('button'); b.textContent = lab; b.setAttribute('aria-pressed', v === mixPct);
-      b.onclick = () => { mixPct = v; chartMixTrend(); }; $('mixmode').appendChild(b);
-    });
-    const ds = new Set(rangeStats().map(s => s.ngay));
+  function drawMixTrend(sel){
+    const el = $('c6'), H = 310, m = {t:14,r:16,b:28,l:58};
+    rangeButtons('mixmode', [['GWh', false], ['%', true]], mixPct, v => { mixPct = v; drawMixTrend(sel); });
+    const ds = new Set(sliceByRange(stats, sel, bcsxRange).map(s => s.ngay));
     const st = Array.from(ccStat.values()).filter(s => ds.has(s.ngay)).sort((a, b) => d3.ascending(a.ngay, b.ngay))
       .map(s => ({ ...s, dt: toD(s.ngay) }));
     if (st.length < 2) { el.innerHTML = '<div class="msg">此時間範圍內的發電結構資料不足。</div>'; $('lg6').innerHTML=''; return; }
-    const { W, svg, tip, sx } = chartBox(el, H, m);
+    const { W, svg, tip, sx } = chartBox(el, H);
     const keys = SRC.map(k => k[0]);
     const val = (s, k) => mixPct ? s[k] / s.tot * 100 : s[k];
     const stk = d3.stack().keys(keys).value((s, k) => Math.max(0, val(s, k)))(st);
     const x = d3.scaleUtc(d3.extent(st, s => s.dt), [m.l, W - m.r]);
     const y = d3.scaleLinear([0, mixPct ? 100 : d3.max(stk[stk.length-1], d => d[1]) * 1.05], [H - m.b, m.t]);
     if (!mixPct) y.nice();
-    svg.append('g').attr('class','gridl').attr('transform',`translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(5).tickSize(-(W-m.l-m.r)).tickFormat('')).call(clean);
-    svg.append('g').attr('class','axis').attr('transform',`translate(${m.l},0)`)
-      .call(d3.axisLeft(y).ticks(5).tickFormat(v => mixPct ? v + '%' : fmt0(v))).call(clean);
+    yAxes(svg, y, W, H, m, v => mixPct ? v + '%' : fmt0(v));
     const span = (st[st.length-1].dt - st[0].dt) / 864e5;
     svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-m.b})`)
       .call(d3.axisBottom(x).ticks(W < 520 ? 4 : 8).tickFormat(span > 120 ? d3.utcFormat('%Y/%m') : d3.utcFormat('%m/%d'))).call(clean);
@@ -517,29 +773,422 @@ footer a{color:inherit}
         tipAt(tip, el, html, x(s.dt) * sx(), m.t * sx() + 60);
       })
       .on('mouseleave', () => { tip.style.display='none'; rule.style('display','none'); })
-      .on('click', ev => { const s = near(ev); if (s) select(s.ngay); });
+      .on('click', ev => { const s = near(ev); if (s) setDate(s.ngay); });
+  }
+
+  function renderBcsxSnap(){
+    const has = snap && ((snap.bcsx_by_type_mwh && snap.bcsx_by_type_mwh.length) || (snap.bcsx_by_owner_mwh && snap.bcsx_by_owner_mwh.length));
+    $('sec-bcsx-snap').hidden = !has;
+    if (!has) return;
+    const tag = snap.d1 ? `報表日 ${dmy(snap.d1)}` : '最新快照';
+    $('bcsxSnapDate1').textContent = tag;
+    $('bcsxSnapDate2').textContent = tag;
+    renderHBar($('c-bcsx-type'), (snap.bcsx_by_type_mwh || []).map(x => ({ lab: x.label, v: x.value })), 'MWh', null, fmt0);
+    renderHBar($('c-bcsx-owner'), (snap.bcsx_by_owner_mwh || []).map(x => ({ lab: x.label, v: x.value })), 'MWh', null, fmt0);
+  }
+
+  function renderBcsxTables(sel){
+    const months = d3.groups(stats, s => s.ngay.slice(0,7)).sort((a, b) => d3.descending(a[0], b[0]));
+    $('tbm').querySelector('tbody').innerHTML = months.map(([mo, ss]) => {
+      const mx = d3.greatest(ss, s => s.pmax), mn = d3.least(ss, s => s.pmin);
+      const ptb = d3.sum(ss, s => s.ptb) / ss.length;
+      const cls = mo === sel.slice(0,7) ? ' class="sel"' : '';
+      return `<tr${cls}><td>${mo.slice(0,4)}/${mo.slice(5)}</td><td>${fmt0(mx.pmax)}</td><td>${dm(mx.ngay)} ${mx.gmax}</td>` +
+        `<td>${fmt0(mn.pmin)}</td><td>${fmt0(ptb)}</td><td>${fmt0(d3.sum(ss, s => s.a))}</td><td>${ss.length}</td></tr>`;
+    }).join('');
+    const tb = $('tbd').querySelector('tbody'); tb.innerHTML = '';
+    stats.slice().reverse().forEach(s => {
+      const tr = document.createElement('tr'); if (s.ngay === sel) tr.className = 'sel';
+      tr.style.cursor = 'pointer'; tr.onclick = () => setDate(s.ngay);
+      [`${dmy(s.ngay)} ${wd(s.ngay)}`, fmt0(s.pmax), s.gmax, fmt0(s.pmin), s.gmin, fmt0(s.ptb), fmt1(s.a), pct(s.ptb/s.pmax)]
+        .forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+  }
+
+  // ---------------- TAB 2: NLTT ----------------
+  function renderNltt(){
+    const sel = curSel();
+    if (!sel) {
+      $('takeaway').textContent = '尚無再生能源擴充資料（待 runner 執行 fetch_nsmo_extra.py 後自動顯示）。';
+      $('kpis-nltt').innerHTML = '';
+      $('c-mtmn').innerHTML = '<div class="msg">尚無屋頂型光電資料。</div>';
+      $('c-nltt-tr').innerHTML = '<div class="msg">尚無再生能源日資料。</div>';
+      $('c-nltt-plants').innerHTML = '<div class="msg">尚無電廠座數資料。</div>';
+      return;
+    }
+    const r = nlttMap.get(sel);
+    if (r) {
+      $('kpis-nltt').innerHTML = kpiHtml([
+        ['地面型光電', fmt2(r.solar_gwh || 0), 'GWh', `Pmax ${fmt0(r.solar_max_MW || 0)} MW · P COD ${fmt0(r.solar_cod_MW || 0)} MW`],
+        ['風力發電', fmt2(r.wind_gwh || 0), 'GWh', `Pmax ${fmt0(r.wind_max_MW || 0)} MW · P COD ${fmt0(r.wind_cod_MW || 0)} MW`],
+        ['屋頂型光電（商轉）', fmt2(r.rooftop_comm_gwh || 0), 'GWh', r.rooftop_gen_gwh != null ? `發電端 ${fmt2(r.rooftop_gen_gwh)} GWh` : ''],
+        ['生質能', fmt2(r.biomass_gwh || 0), 'GWh', `Pmax ${fmt0(r.biomass_max_MW || 0)} MW · P COD ${fmt0(r.biomass_cod_MW || 0)} MW`],
+        ['不含屋頂 P COD', fmt0(r.total_cod_MW || 0), 'MW', `Pmax ${fmt0(r.total_max_MW || 0)} MW`],
+        ['含屋頂再生能源 Pmax', r.nltt_all_pmax_MW != null ? fmt0(r.nltt_all_pmax_MW) : '—', 'MW', '含屋頂光電（週報折線）']
+      ]);
+      const totRe = (r.solar_gwh || 0) + (r.wind_gwh || 0) + (r.rooftop_comm_gwh || 0) + (r.biomass_gwh || 0);
+      $('takeaway').innerHTML = `${dmy(sel)}（${wd(sel)}）：再生能源合計約 <b>${fmt2(totRe)} GWh</b>（含屋頂商轉推估），不含屋頂 P COD <b>${fmt0(r.total_cod_MW || 0)} MW</b>。`;
+    } else {
+      $('kpis-nltt').innerHTML = '';
+      $('takeaway').textContent = `${dmy(sel)} 尚無 NLTT 日表資料。`;
+    }
+
+    rangeButtons('mtmn-mode', [['近 7 天', true], ['選定單日', false]], mtmnWeek, v => { mtmnWeek = v; drawMtmn(sel); });
+    rangeButtons('ranges-nltt', NLTT_RANGES, nlttRange, v => { nlttRange = v; drawNlttTrend(sel); });
+    drawMtmn(sel);
+    drawNlttTrend(sel);
+    const plants = snap && snap.nltt_plant_counts;
+    $('nlttPlantPill').textContent = snap && snap.nltt_week ? `${dmy(snap.nltt_week[0])}–${dm(snap.nltt_week[1])}` : '快照';
+    renderHBar($('c-nltt-plants'), (plants || []).map(x => ({ lab: x.label, v: x.count })), '座', null, fmt0, '尚無電廠座數資料。');
+
+    // 明細表
+    const dayRows = r ? [
+      ['地面型光電', r.solar_max_MW, r.solar_cod_MW, r.solar_gwh],
+      ['風力發電', r.wind_max_MW, r.wind_cod_MW, r.wind_gwh],
+      ['生質能', r.biomass_max_MW, r.biomass_cod_MW, r.biomass_gwh],
+      ['合計（不含屋頂）', r.total_max_MW, r.total_cod_MW, r.total_gen_mwh != null ? r.total_gen_mwh / 1000 : null],
+    ] : [];
+    $('tb-nltt-day').querySelector('tbody').innerHTML = dayRows.map(([nm, mx, cod, gwh], idx) => {
+      const cf = (gwh != null && cod > 0) ? pct((gwh * 1000) / (cod * 24)) : '—';
+      return `<tr${idx === 3 ? ' class="tot"' : ''}><td>${nm}</td><td>${mx != null ? fmt0(mx) : '—'}</td><td>${cod != null ? fmt0(cod) : '—'}</td><td>${gwh != null ? fmt2(gwh) : '—'}</td><td>${cf}</td></tr>`;
+    }).join('');
+
+    const tb = $('tb-nltt-all').querySelector('tbody'); tb.innerHTML = '';
+    nlttRows.slice().reverse().forEach(x => {
+      const tr = document.createElement('tr'); if (x.ngay === sel) tr.className = 'sel';
+      tr.style.cursor = 'pointer'; tr.onclick = () => setDate(x.ngay);
+      [dmy(x.ngay), fmt2(x.solar_gwh||0), fmt2(x.wind_gwh||0), fmt2(x.rooftop_comm_gwh||0),
+       x.rooftop_gen_gwh != null ? fmt2(x.rooftop_gen_gwh) : '—', fmt2(x.biomass_gwh||0),
+       fmt0(x.total_cod_MW||0), x.nltt_all_pmax_MW != null ? fmt0(x.nltt_all_pmax_MW) : '—']
+        .forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+  }
+
+  function drawMtmn(sel){
+    const el = $('c-mtmn'), H = 310, m = {t:14,r:16,b:28,l:58};
+    const ds = mtmnWeek ? mtmnDays.filter(d => d <= sel && d >= addDays(sel, -6)) : (mtmnByDay.has(sel) ? [sel] : []);
+    const pts = ds.flatMap(d => (mtmnByDay.get(d) || []).map(r => ({
+      ...r, t: new Date(toD(d).getTime() + r.h * 3600 * 1000)
+    })));
+    if (!pts.length) { el.innerHTML = '<div class="msg">此日期尚無屋頂型光電 30 分鐘資料。</div>'; $('lg-mtmn').innerHTML = ''; return; }
+    const { W, svg, tip, sx } = chartBox(el, H);
+    const keys = MTMN_UTILS.map(u => u[0]);
+    const stk = d3.stack().keys(keys).value((r, k) => Math.max(0, r[k] || 0))(pts);
+    const x = d3.scaleUtc(d3.extent(pts, p => p.t), [m.l, W - m.r]);
+    const y = d3.scaleLinear([0, Math.max(100, d3.max(stk[stk.length-1], d => d[1]) * 1.08)], [H - m.b, m.t]).nice();
+    yAxes(svg, y, W, H, m);
+    svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-m.b})`)
+      .call(d3.axisBottom(x).ticks(W < 520 ? 4 : 8).tickFormat(mtmnWeek ? d3.utcFormat('%m/%d') : d3.utcFormat('%H:%M'))).call(clean);
+    const area = d3.area().x(d => x(d.data.t)).y0(d => y(d[0])).y1(d => y(d[1]));
+    stk.forEach((s, i) => svg.append('path').datum(s).attr('d', area).attr('fill', MTMN_UTILS[i][2]).attr('opacity', 0.85));
+    $('lg-mtmn').innerHTML = MTMN_UTILS.map(u => `<span><i class="sq" style="background:${u[2]}"></i>${u[1]}</span>`).join('');
+    const rule = svg.append('line').attr('y1', m.t).attr('y2', H-m.b).attr('stroke', cssv('--axis')).style('display','none');
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W-m.l-m.r).attr('height', H-m.t-m.b).attr('fill','transparent')
+      .on('mousemove', ev => {
+        const t = x.invert(d3.pointer(ev)[0]);
+        const r = d3.least(pts, q => Math.abs(q.t - t)); if (!r) return;
+        rule.attr('x1', x(r.t)).attr('x2', x(r.t)).style('display', null);
+        const tot = d3.sum(keys, k => r[k] || 0);
+        const html = `<div class="h">${dmy(r.ngay)} ${r.gio} · 合計 ${fmt1(tot)} MW</div>` +
+          MTMN_UTILS.slice().reverse().map(u => `<div><i style="background:${u[2]}"></i>${u[0]}: ${fmt1(r[u[0]] || 0)} MW</div>`).join('');
+        tipAt(tip, el, html, x(r.t) * sx(), m.t * sx() + 60);
+      })
+      .on('mouseleave', () => { tip.style.display='none'; rule.style('display','none'); });
+  }
+
+  function drawNlttTrend(sel){
+    const el = $('c-nltt-tr'), H = 300, m = {t:14,r:54,b:28,l:54};
+    const st = sliceByRange(nlttRows, sel, nlttRange);
+    if (!st.length) { el.innerHTML = '<div class="msg">尚無再生能源日資料。</div>'; $('lg-nltt-tr').innerHTML = ''; return; }
+    const { W, svg, tip } = chartBox(el, H);
+    const items = [
+      ['solar_gwh','地面光電','#f2c12e'],
+      ['wind_gwh','風電','#22a99f'],
+      ['biomass_gwh','生質能','#6e9e3a'],
+      ['rooftop_gen_gwh','屋頂(發電端)','#f5944a'],
+    ];
+    const x = d3.scaleBand(st.map(d => d.ngay), [m.l, W - m.r]).padding(0.18);
+    const stk = d3.stack().keys(items.map(k => k[0])).value((r, k) => Math.max(0, r[k] != null ? r[k] : (k === 'rooftop_gen_gwh' ? (r.rooftop_comm_gwh || 0) : 0)))(st);
+    const yL = d3.scaleLinear([0, d3.max(stk[stk.length-1], d => d[1]) * 1.08], [H - m.b, m.t]).nice();
+    const maxP = d3.max(st, d => d.nltt_all_pmax_MW || d.total_max_MW || 0) || 1000;
+    const yR = d3.scaleLinear([0, maxP * 1.15], [H - m.b, m.t]).nice();
+    yAxes(svg, yL, W, H, m, fmt0);
+    svg.append('g').attr('class','axis').attr('transform',`translate(${W - m.r},0)`)
+      .call(d3.axisRight(yR).ticks(5).tickFormat(fmt0)).call(clean);
+    const step = Math.max(1, Math.ceil(st.length / (W < 520 ? 6 : 10)));
+    svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-m.b})`)
+      .call(d3.axisBottom(x).tickValues(st.map(d => d.ngay).filter((_, i) => i % step === 0)).tickFormat(dm)).call(clean);
+    stk.forEach((s, i) => svg.append('g').attr('fill', items[i][2]).selectAll('rect').data(s).join('rect')
+      .attr('x', d => x(d.data.ngay)).attr('width', x.bandwidth())
+      .attr('y', d => yL(d[1])).attr('height', d => Math.max(0, yL(d[0]) - yL(d[1])))
+      .attr('opacity', d => d.data.ngay === sel ? 1 : 0.8));
+    const linePts = st.filter(d => d.nltt_all_pmax_MW != null);
+    if (linePts.length) {
+      svg.append('path').datum(linePts).attr('fill','none').attr('stroke', cssv('--c5')).attr('stroke-width', 2)
+        .attr('d', d3.line().x(d => x(d.ngay) + x.bandwidth()/2).y(d => yR(d.nltt_all_pmax_MW)));
+      svg.selectAll('.pmdot').data(linePts).join('circle')
+        .attr('cx', d => x(d.ngay) + x.bandwidth()/2).attr('cy', d => yR(d.nltt_all_pmax_MW))
+        .attr('r', 2.5).attr('fill', cssv('--c5'));
+    }
+    $('lg-nltt-tr').innerHTML = items.map(k => `<span><i class="sq" style="background:${k[2]}"></i>${k[1]} (GWh)</span>`).join('') +
+      `<span><i style="background:${cssv('--c5')}"></i>含屋頂 Pmax (MW，右軸)</span>`;
+    svg.append('g').selectAll('rect').data(st).join('rect')
+      .attr('x', d => x(d.ngay)).attr('width', x.step()).attr('y', m.t).attr('height', H-m.t-m.b)
+      .attr('fill','transparent').style('cursor','pointer')
+      .on('mousemove', (ev, d) => {
+        const [px, py] = d3.pointer(ev, el);
+        tipAt(tip, el, `<div class="h">${dmy(d.ngay)} ${wd(d.ngay)}</div>` +
+          `<div>地面光電：${fmt2(d.solar_gwh||0)} GWh</div><div>風電：${fmt2(d.wind_gwh||0)} GWh</div>` +
+          `<div>生質能：${fmt2(d.biomass_gwh||0)} GWh</div><div>屋頂光電：${fmt2(d.rooftop_gen_gwh ?? d.rooftop_comm_gwh ?? 0)} GWh</div>` +
+          (d.nltt_all_pmax_MW != null ? `<div>含屋頂 Pmax：${fmt0(d.nltt_all_pmax_MW)} MW</div>` : ''), px, py);
+      })
+      .on('mouseleave', () => { tip.style.display = 'none'; })
+      .on('click', (ev, d) => setDate(d.ngay));
+  }
+
+  // ---------------- TAB 3: HTĐ ----------------
+  function renderCapTable(tbodyId, pillId, sel){
+    const d = capByDay.has(sel) ? sel : (capDays.length ? capDays[capDays.length - 1] : null);
+    const rows = d ? capByDay.get(d) : ((snap && snap.ttd_dispatch_forecast && snap.ttd_dispatch_forecast.rows) || []);
+    const labelDate = d || (snap && snap.ttd_dispatch_forecast && snap.ttd_dispatch_forecast.date);
+    $(pillId).textContent = labelDate ? `資料日 ${dmy(labelDate)}` : '尚無資料';
+    const sorted = rows.slice().sort((a, b) => {
+      const ia = CAP_ORDER.indexOf(a.loai || a.key), ib = CAP_ORDER.indexOf(b.loai || b.key);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    const totRow = sorted.find(r => (r.loai || r.key) === 'total');
+    const totInst = totRow ? (totRow.installed_MW ?? totRow.installed_mw) : d3.sum(sorted, r => r.installed_MW ?? r.installed_mw ?? 0);
+    const includePct = tbodyId === 'tb-cap';
+    $(tbodyId).querySelector('tbody').innerHTML = sorted.map(r => {
+      const k = r.loai || r.key;
+      const inst = r.installed_MW ?? r.installed_mw;
+      const mid = r.midday_MW ?? r.midday_mw;
+      const eve = r.evening_MW ?? r.evening_mw;
+      return `<tr${k === 'total' ? ' class="tot"' : ''}><td>${CAP_LABELS[k] || r.label || k}</td>` +
+        `<td>${inst != null ? fmt1(inst) : '—'}</td>` +
+        (includePct ? `<td>${(inst != null && totInst > 0) ? pct(inst / totInst) : '—'}</td>` : '') +
+        `<td>${mid != null ? fmt1(mid) : '—'}</td><td>${eve != null ? fmt1(eve) : '—'}</td></tr>`;
+    }).join('') || `<tr><td colspan="${includePct ? 5 : 4}" style="text-align:center;color:var(--muted)">尚無資料</td></tr>`;
+    return { totInst, totRow, date: labelDate };
+  }
+
+  function renderHtd(){
+    const sel = curSel();
+    const capInfo = renderCapTable('tb-cap', 'capDatePill', sel);
+    const fcRows = sel && fcByDay.has(sel) ? fcByDay.get(sel) : [];
+    const ops = snap && snap.htd_ops_summary;
+    const fcMax = fcRows.length ? d3.max(fcRows, r => r.ht_MW) : null;
+    const fcMaxSlot = fcRows.length ? d3.greatest(fcRows, r => r.ht_MW)?.gio : null;
+
+    $('kpis-htd').innerHTML = kpiHtml([
+      ['全國總裝置容量', capInfo.totInst ? fmt1(capInfo.totInst) : '—', 'MW', capInfo.date ? `基準日 ${dmy(capInfo.date)}` : ''],
+      ['午間低谷預計調度', capInfo.totRow ? fmt1(capInfo.totRow.midday_MW ?? capInfo.totRow.midday_mw) : '—', 'MW', 'TTDCongSuatHD'],
+      ['晚間尖峰預計調度', capInfo.totRow ? fmt1(capInfo.totRow.evening_MW ?? capInfo.totRow.evening_mw) : '—', 'MW', 'TTDCongSuatHD'],
+      ['當日預測最高負載', fcMax != null ? fmt0(fcMax) : '—', 'MW', fcMaxSlot ? `發生於 ${fcMaxSlot}（${fcRows.length} 筆）` : ''],
+      ['最新日報總發電量（商轉）', ops && ops.commercial ? fmt1(ops.commercial.energy_gwh) : '—', 'GWh', ops && ops.date ? dmy(ops.date) : ''],
+      ['最新日報總發電量（發電端）', ops && ops.generator ? fmt1(ops.generator.energy_gwh) : '—', 'GWh', ops && ops.generator ? `Pmax ${fmt1(ops.generator.pmax_mw)} MW` : '']
+    ]);
+    $('takeaway').innerHTML = capInfo.totInst
+      ? `全國總裝置容量 <b>${fmt1(capInfo.totInst)} MW</b>（${dmy(capInfo.date)}）；${sel ? `${dmy(sel)} 預測最高負載 ${fcMax != null ? `<b>${fmt0(fcMax)} MW</b>` : '尚無資料'}` : ''}。`
+      : '尚無 HTĐ 裝置容量資料（待 runner 執行 fetch_nsmo_extra.py 後自動顯示）。';
+
+    drawForecast(sel);
+
+    // 實際尖離峰調度表（最新快照）
+    const act = snap && snap.htd_dispatch_actual;
+    $('htdActPill').textContent = act && act.date ? `報表日 ${dmy(act.date)}` : '尚無資料';
+    $('tb-htd-act').querySelector('tbody').innerHTML = (act && act.rows ? act.rows : []).map((r, i) =>
+      `<tr${i < 2 ? ' class="tot"' : ''}><td>${esc(r.label)}</td><td>${r.midday_mw != null ? fmt1(r.midday_mw) : '—'}</td><td>${r.evening_mw != null ? fmt1(r.evening_mw) : '—'}</td></tr>`
+    ).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted)">尚無資料</td></tr>';
+
+    // 電源結構快照
+    renderHBar($('c-htd-mix'), (snap && snap.htd_source_mix_mw || []).map(x => ({ lab: x.label, v: x.capacity_mw })), 'MW', null, fmt1, '尚無電源結構快照。');
+
+    // 運轉參數摘要
+    $('htdOpsPill').textContent = ops && ops.date ? `報表日 ${dmy(ops.date)}` : '尚無資料';
+    $('htd-ops-kv').innerHTML = ops ? [
+      ['商轉推估最高出力', ops.commercial && ops.commercial.pmax_mw != null ? `${fmt1(ops.commercial.pmax_mw)} MW（${ops.commercial.pmax_time || ''}）` : '—'],
+      ['商轉推估發電與進口', ops.commercial && ops.commercial.energy_gwh != null ? `${fmt1(ops.commercial.energy_gwh)} GWh` : '—'],
+      ['發電端推估最高出力', ops.generator && ops.generator.pmax_mw != null ? `${fmt1(ops.generator.pmax_mw)} MW（${ops.generator.pmax_time || ''}）` : '—'],
+      ['發電端推估發電與進口', ops.generator && ops.generator.energy_gwh != null ? `${fmt1(ops.generator.energy_gwh)} GWh` : '—']
+    ].map(([k, v]) => `<div><span style="font-size:.78rem;color:var(--muted)">${k}</span><b>${v}</b></div>`).join('') : '';
+    renderHBar($('c-htd-ops'), (ops && ops.breakdown || []).map(x => ({ lab: x.label, v: x.energy_gwh })), 'GWh',
+      ops && ops.commercial && ops.commercial.energy_gwh ? ops.commercial.energy_gwh : null, fmt1, '尚無運轉參數摘要。');
+  }
+
+  function drawForecast(sel){
+    const el = $('c-fc'), H = 300, m = {t:14,r:16,b:28,l:58};
+    const rows = sel && fcByDay.has(sel) ? fcByDay.get(sel) : [];
+    const act = sel && byDay.has(sel) ? byDay.get(sel) : [];
+    if (!rows.length) { el.innerHTML = '<div class="msg">此日期尚無 HTĐ 預測負載資料。</div>'; $('lg-fc').innerHTML = ''; return; }
+    const { W, svg, tip, sx } = chartBox(el, H);
+    const defs = [['ht_MW','系統預測','--c4'],['mb_MW','北部預測','--c1'],['mn_MW','南部預測','--c3'],['mt_MW','中部預測','--c2']];
+    const allV = rows.flatMap(r => defs.map(d => r[d[0]]).filter(v => v != null)).concat(act.map(r => r.p));
+    const x = d3.scaleLinear([0.5, 24], [m.l, W - m.r]);
+    const y = d3.scaleLinear([0, d3.max(allV) * 1.06], [H - m.b, m.t]).nice();
+    yAxes(svg, y, W, H, m);
+    svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-m.b})`)
+      .call(d3.axisBottom(x).tickValues(W < 520 ? [4,8,12,16,20,24] : d3.range(2,25,2)).tickFormat(hLab)).call(clean);
+    defs.forEach(([k, , c]) => {
+      svg.append('path').datum(rows.filter(r => r[k] != null)).attr('fill','none')
+        .attr('stroke', cssv(c)).attr('stroke-width', k === 'ht_MW' ? 2.4 : 1.7)
+        .attr('d', d3.line().x(r => x(r.h)).y(r => y(r[k])));
+    });
+    if (act.length) {
+      svg.append('path').datum(act).attr('fill','none').attr('stroke', cssv('--fg'))
+        .attr('stroke-width', 1.8).attr('stroke-dasharray','4 3')
+        .attr('d', d3.line().x(r => x(r.h)).y(r => y(r.p)));
+    }
+    $('lg-fc').innerHTML = defs.map(([, lab, c]) => `<span><i style="background:${cssv(c)}"></i>${lab}</span>`).join('') +
+      (act.length ? `<span><i class="dash" style="background:${cssv('--fg')}"></i>BCSX 實際全國</span>` : '');
+    const rule = svg.append('line').attr('y1', m.t).attr('y2', H-m.b).attr('stroke', cssv('--axis')).style('display','none');
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W-m.l-m.r).attr('height', H-m.t-m.b).attr('fill','transparent')
+      .on('mousemove', ev => {
+        const h = x.invert(d3.pointer(ev)[0]);
+        const r = d3.least(rows, q => Math.abs(q.h - h)); if (!r) return;
+        rule.attr('x1', x(r.h)).attr('x2', x(r.h)).style('display', null);
+        const a = act.find(q => q.gio === r.gio);
+        const html = `<div class="h">${dmy(sel)} ${r.gio}</div>` +
+          defs.map(([k, lab, c]) => `<div><i style="background:${cssv(c)}"></i>${lab}：${r[k] != null ? fmt0(r[k]) + ' MW' : '—'}</div>`).join('') +
+          (a ? `<div><i style="background:${cssv('--fg')}"></i>實際全國：${fmt0(a.p)} MW（誤差 ${fmt0(r.ht_MW - a.p)}）</div>` : '');
+        tipAt(tip, el, html, x(r.h) * sx(), m.t * sx() + 60);
+      })
+      .on('mouseleave', () => { tip.style.display='none'; rule.style('display','none'); });
+  }
+
+  // ---------------- TAB 4: TTĐ ----------------
+  function renderTtd(){
+    const sel = curSel();
+    const rows = sel && prByDay.has(sel) ? prByDay.get(sel) : [];
+    const ps = sel && prStatMap.get(sel);
+    const maxSpread = rows.length ? d3.max(rows, r => Math.abs((r.mn_vnd_kwh || 0) - (r.mb_vnd_kwh || 0))) : null;
+    $('kpis-ttd').innerHTML = kpiHtml([
+      ['系統平均邊際電價', ps ? fmt1(ps.avg) : '—', 'đ/kWh', sel ? `${dmy(sel)}（${rows.length} 筆）` : ''],
+      ['系統最高邊際電價', ps ? fmt1(ps.max) : '—', 'đ/kWh', ps ? `發生於 ${ps.gmax}` : ''],
+      ['系統最低邊際電價', ps ? fmt1(ps.min) : '—', 'đ/kWh', ps ? `發生於 ${ps.gmin}` : ''],
+      ['最大南北價差', maxSpread != null ? fmt1(maxSpread) : '—', 'đ/kWh', '|南部 − 北部|']
+    ]);
+    $('takeaway').innerHTML = ps
+      ? `${dmy(sel)}（${wd(sel)}）：系統平均邊際電價 <b>${fmt1(ps.avg)} đ/kWh</b>（區間 ${fmt1(ps.min)}–${fmt1(ps.max)} đ/kWh）。`
+      : '尚無邊際電價資料（待 runner 執行 fetch_nsmo_extra.py 後自動顯示）。';
+    rangeButtons('ranges-ttd', [['30天',30],['90天',90],['全部',0]], ttdRange, v => { ttdRange = v; drawPriceTrend(sel); });
+    drawPriceDay(sel);
+    drawPriceTrend(sel);
+    renderCapTable('tb-ttd-cap', 'ttdCapPill', sel);
+  }
+
+  function drawPriceDay(sel){
+    const el = $('c-pr'), H = 300, m = {t:14,r:16,b:28,l:64};
+    const rows = sel && prByDay.has(sel) ? prByDay.get(sel) : [];
+    if (!rows.length) { el.innerHTML = '<div class="msg">此日期尚無邊際電價資料。</div>'; $('lg-pr').innerHTML = ''; return; }
+    const { W, svg, tip, sx } = chartBox(el, H);
+    const defs = [['ht_vnd_kwh','系統','--c4'],['mb_vnd_kwh','北部','--c1'],['mt_vnd_kwh','中部','--c2'],['mn_vnd_kwh','南部','--c3']];
+    const allV = rows.flatMap(r => defs.map(d => r[d[0]]).filter(v => v != null));
+    const mn = d3.min(allV), mx = d3.max(allV);
+    const x = d3.scaleLinear([0.5, 24], [m.l, W - m.r]);
+    const y = d3.scaleLinear([Math.max(0, mn - Math.max(40, (mx-mn)*0.1)), mx + Math.max(40, (mx-mn)*0.1)], [H - m.b, m.t]).nice();
+    yAxes(svg, y, W, H, m, fmt0);
+    svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-m.b})`)
+      .call(d3.axisBottom(x).tickValues(W < 520 ? [4,8,12,16,20,24] : d3.range(2,25,2)).tickFormat(hLab)).call(clean);
+    defs.forEach(([k, , c]) => {
+      svg.append('path').datum(rows.filter(r => r[k] != null)).attr('fill','none')
+        .attr('stroke', cssv(c)).attr('stroke-width', k === 'ht_vnd_kwh' ? 2.5 : 1.7)
+        .attr('d', d3.line().x(r => x(r.h)).y(r => y(r[k])));
+    });
+    $('lg-pr').innerHTML = defs.map(([, lab, c]) => `<span><i style="background:${cssv(c)}"></i>${lab}</span>`).join('');
+    const rule = svg.append('line').attr('y1', m.t).attr('y2', H-m.b).attr('stroke', cssv('--axis')).style('display','none');
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W-m.l-m.r).attr('height', H-m.t-m.b).attr('fill','transparent')
+      .on('mousemove', ev => {
+        const h = x.invert(d3.pointer(ev)[0]);
+        const r = d3.least(rows, q => Math.abs(q.h - h)); if (!r) return;
+        rule.attr('x1', x(r.h)).attr('x2', x(r.h)).style('display', null);
+        const html = `<div class="h">${dmy(sel)} ${r.gio}</div>` +
+          defs.map(([k, lab, c]) => `<div><i style="background:${cssv(c)}"></i>${lab}：${r[k] != null ? fmt2(r[k]) + ' đ/kWh' : '—'}</div>`).join('');
+        tipAt(tip, el, html, x(r.h) * sx(), m.t * sx() + 60);
+      })
+      .on('mouseleave', () => { tip.style.display='none'; rule.style('display','none'); });
+  }
+
+  function drawPriceTrend(sel){
+    const el = $('c-pr-tr'), H = 280, m = {t:14,r:16,b:28,l:64};
+    const st = sliceByRange(prStats, sel, ttdRange).map(s => ({ ...s, dt: toD(s.ngay) }));
+    if (st.length < 2) { el.innerHTML = '<div class="msg">邊際電價歷史天數不足以繪製趨勢圖。</div>'; $('lg-pr-tr').innerHTML = ''; return; }
+    const { W, svg, tip, sx } = chartBox(el, H);
+    const x = d3.scaleUtc(d3.extent(st, s => s.dt), [m.l, W - m.r]);
+    const y = d3.scaleLinear([Math.max(0, d3.min(st, s => s.min) * 0.92), d3.max(st, s => s.max) * 1.06], [H - m.b, m.t]).nice();
+    yAxes(svg, y, W, H, m, fmt0);
+    const span = (st[st.length-1].dt - st[0].dt) / 864e5;
+    svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-m.b})`)
+      .call(d3.axisBottom(x).ticks(W < 520 ? 4 : 8).tickFormat(span > 120 ? d3.utcFormat('%Y/%m') : d3.utcFormat('%m/%d'))).call(clean);
+    svg.append('path').datum(st).attr('fill', cssv('--c4')).attr('opacity', 0.1)
+      .attr('d', d3.area().x(s => x(s.dt)).y0(s => y(s.min)).y1(s => y(s.max)));
+    [['max','--c5'],['avg','--c4'],['min','--c3']].forEach(([k, c]) =>
+      svg.append('path').datum(st).attr('fill','none').attr('stroke', cssv(c)).attr('stroke-width', k === 'avg' ? 2.2 : 1.5)
+        .attr('d', d3.line().x(s => x(s.dt)).y(s => y(s[k]))));
+    $('lg-pr-tr').innerHTML = `<span><i style="background:${cssv('--c5')}"></i>最高</span><span><i style="background:${cssv('--c4')}"></i>均價</span><span><i style="background:${cssv('--c3')}"></i>最低</span>`;
+    const near = ev => { const t = x.invert(d3.pointer(ev)[0]); return d3.least(st, s => Math.abs(s.dt - t)); };
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W-m.l-m.r).attr('height', H-m.t-m.b)
+      .attr('fill','transparent').style('cursor','pointer')
+      .on('mousemove', ev => {
+        const s = near(ev); if (!s) return;
+        tipAt(tip, el, `<div class="h">${dmy(s.ngay)} ${wd(s.ngay)}</div>` +
+          `<div>最高：${fmt2(s.max)} đ/kWh (${s.gmax})</div><div>均價：${fmt2(s.avg)} đ/kWh</div><div>最低：${fmt2(s.min)} đ/kWh (${s.gmin})</div>`,
+          x(s.dt) * sx(), y(s.avg) * sx());
+      })
+      .on('mouseleave', () => { tip.style.display = 'none'; })
+      .on('click', ev => { const s = near(ev); if (s) setDate(s.ngay); });
   }
 
   function render(){
-    renderControls(); renderKpis(); chartDay(); chartRegion(); chartTrend();
-    if (ccDay) { chartMixHour(); chartMixDay(); chartMixTrend(); }
-    renderTables();
+    renderControls();
+    if (tab === 'bcsx') renderBcsx();
+    else if (tab === 'nltt') renderNltt();
+    else if (tab === 'htd') renderHtd();
+    else if (tab === 'ttd') renderTtd();
   }
 
-  $('pick').addEventListener('change', e => { const v = e.target.value; if (byDay.has(v)) select(v); else e.target.value = sel; });
-  $('prev').onclick = () => select(days[days.indexOf(sel) - 1]);
-  $('next').onclick = () => select(days[days.indexOf(sel) + 1]);
-  $('last').onclick = () => select(days[days.length - 1]);
+  // Event bindings
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('pick').addEventListener('change', e => { const v = e.target.value; if (activeDays().includes(v)) setDate(v); else e.target.value = curSel(); });
+  $('prev').onclick = () => { const ds = activeDays(); const i = ds.indexOf(curSel()); if (i > 0) setDate(ds[i-1]); };
+  $('next').onclick = () => { const ds = activeDays(); const i = ds.indexOf(curSel()); if (i >= 0 && i < ds.length-1) setDate(ds[i+1]); };
+  $('last').onclick = () => { const ds = activeDays(); if (ds.length) setDate(ds[ds.length-1]); };
 
-  let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => byDay && render(), 120); });
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => byDay && render());
+  let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => days.length && render(), 120); });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => days.length && render());
 
   const bust = '?t=' + Math.floor(Date.now() / 6e5);
   Promise.all([
     d3.csv('data/phu_tai.csv' + bust),
     d3.json('data/meta.json' + bust).catch(() => null),
-    d3.csv('data/co_cau_nguon.csv' + bust).catch(() => null)
-  ]).then(([raw, meta, ccRaw]) => {
+    d3.csv('data/co_cau_nguon.csv' + bust).catch(() => []),
+    d3.csv('data/nltt_daily.csv' + bust).catch(() => []),
+    d3.csv('data/mtmn_30m.csv' + bust).catch(() => []),
+    d3.csv('data/htd_forecast_30m.csv' + bust).catch(() => []),
+    d3.csv('data/ttd_price_30m.csv' + bust).catch(() => []),
+    d3.csv('data/capacity_daily.csv' + bust).catch(() => []),
+    d3.json('data/latest_snapshot.json' + bust).catch(() => null),
+    d3.json('data/meta_extra.json' + bust).catch(() => null),
+  ]).then(([raw, m, ccRaw, nlttRaw, mtmnRaw, fcRaw, prRaw, capRaw, snapRaw, mx]) => {
+    meta = m; snap = snapRaw; metaExtra = mx;
+
+    const rows = raw.map(r => ({
+      ngay: r.ngay, gio: r.gio, h: hNum(r.gio), p: +r.quoc_gia_MW,
+      bac: +r.bac_MW || 0, trung: +r.trung_MW || 0, nam: +r.nam_MW || 0
+    })).filter(r => r.p > 0);
+    byDay = d3.group(rows, r => r.ngay);
+    days = Array.from(byDay.keys()).sort();
+    stats = days.map(ngay => {
+      const rs = byDay.get(ngay);
+      const mx = d3.greatest(rs, r => r.p), mn = d3.least(rs, r => r.p);
+      const s = d3.sum(rs, r => r.p);
+      return { ngay, pmax: mx.p, gmax: mx.gio, pmin: mn.p, gmin: mn.gio, ptb: s/rs.length, a: s*0.5/1000,
+        bacMax: d3.max(rs, r => r.bac), trungMax: d3.max(rs, r => r.trung), namMax: d3.max(rs, r => r.nam) };
+    });
+    statMap = new Map(stats.map(s => [s.ngay, s]));
+
     if (ccRaw && ccRaw.length) {
       const keys = SRC.map(k => k[0]);
       const cr = ccRaw.map(r => { const o = { ngay: r.ngay, gio: r.gio, h: hNum(r.gio) }; keys.forEach(k => o[k] = +r[k] || 0); return o; });
@@ -551,21 +1200,83 @@ footer a{color:inherit}
         return [ngay, o];
       }).filter(([, o]) => o.tot > 0));
       $('sec-nguon').hidden = false;
-    } else { $('sec-nguon').style.display = 'none'; }
-    const rows = raw.map(r => ({
-      ngay: r.ngay, gio: r.gio, h: hNum(r.gio), p: +r.quoc_gia_MW,
-      bac: +r.bac_MW || 0, trung: +r.trung_MW || 0, nam: +r.nam_MW || 0
-    })).filter(r => r.p > 0);
-    byDay = d3.group(rows, r => r.ngay);
-    days = Array.from(byDay.keys()).sort();
-    if (!days.length) throw new Error('無資料');
-    computeStats();
-    const q = new URLSearchParams(location.search).get('ngay');
-    sel = q && byDay.has(q) ? q : days[days.length - 1];
-    render();
+    }
+
+    if (nlttRaw && nlttRaw.length) {
+      nlttRows = nlttRaw.map(r => ({
+        ngay: r.ngay,
+        solar_gwh: numOrNull(r.solar_gwh), wind_gwh: numOrNull(r.wind_gwh),
+        rooftop_comm_gwh: numOrNull(r.rooftop_comm_gwh), rooftop_gen_gwh: numOrNull(r.rooftop_gen_gwh),
+        biomass_gwh: numOrNull(r.biomass_gwh),
+        solar_max_MW: numOrNull(r.solar_max_MW), solar_cod_MW: numOrNull(r.solar_cod_MW),
+        wind_max_MW: numOrNull(r.wind_max_MW), wind_cod_MW: numOrNull(r.wind_cod_MW),
+        biomass_max_MW: numOrNull(r.biomass_max_MW), biomass_cod_MW: numOrNull(r.biomass_cod_MW),
+        total_max_MW: numOrNull(r.total_max_MW), total_cod_MW: numOrNull(r.total_cod_MW),
+        total_gen_mwh: numOrNull(r.total_gen_mwh), nltt_all_pmax_MW: numOrNull(r.nltt_all_pmax_MW),
+      })).sort((a, b) => d3.ascending(a.ngay, b.ngay));
+      nlttMap = new Map(nlttRows.map(r => [r.ngay, r]));
+      nlttDays = nlttRows.map(r => r.ngay);
+    }
+
+    if (mtmnRaw && mtmnRaw.length) {
+      const mr = mtmnRaw.map(r => ({
+        ngay: r.ngay, gio: r.gio, h: hNum(r.gio),
+        EVNHCMC: numOrNull(r.EVNHCMC) || 0, EVNHANOI: numOrNull(r.EVNHANOI) || 0,
+        EVNCPC: numOrNull(r.EVNCPC) || 0, EVNSPC: numOrNull(r.EVNSPC) || 0, EVNNPC: numOrNull(r.EVNNPC) || 0,
+      }));
+      mtmnByDay = d3.group(mr, r => r.ngay);
+      mtmnDays = Array.from(mtmnByDay.keys()).sort();
+    }
+
+    if (fcRaw && fcRaw.length) {
+      const fr = fcRaw.map(r => ({
+        ngay: r.ngay, gio: r.gio, h: hNum(r.gio),
+        ht_MW: numOrNull(r.ht_MW), mb_MW: numOrNull(r.mb_MW), mt_MW: numOrNull(r.mt_MW), mn_MW: numOrNull(r.mn_MW),
+      }));
+      fcByDay = d3.group(fr, r => r.ngay);
+      fcDays = Array.from(fcByDay.keys()).sort();
+    }
+
+    if (prRaw && prRaw.length) {
+      const pr = prRaw.map(r => ({
+        ngay: r.ngay, gio: r.gio, h: hNum(r.gio),
+        ht_vnd_kwh: numOrNull(r.ht_vnd_kwh), mb_vnd_kwh: numOrNull(r.mb_vnd_kwh),
+        mt_vnd_kwh: numOrNull(r.mt_vnd_kwh), mn_vnd_kwh: numOrNull(r.mn_vnd_kwh),
+      }));
+      prByDay = d3.group(pr, r => r.ngay);
+      prDays = Array.from(prByDay.keys()).sort();
+      prStats = prDays.map(ngay => {
+        const vs = prByDay.get(ngay).filter(r => r.ht_vnd_kwh != null);
+        if (!vs.length) return null;
+        const mx = d3.greatest(vs, r => r.ht_vnd_kwh), mn = d3.least(vs, r => r.ht_vnd_kwh);
+        return { ngay, max: mx.ht_vnd_kwh, gmax: mx.gio, min: mn.ht_vnd_kwh, gmin: mn.gio, avg: d3.mean(vs, r => r.ht_vnd_kwh) };
+      }).filter(Boolean);
+      prStatMap = new Map(prStats.map(s => [s.ngay, s]));
+    }
+
+    if (capRaw && capRaw.length) {
+      const cr = capRaw.map(r => ({
+        ngay: r.ngay, loai: r.loai,
+        installed_MW: numOrNull(r.installed_MW), midday_MW: numOrNull(r.midday_MW), evening_MW: numOrNull(r.evening_MW),
+      }));
+      capByDay = d3.group(cr, r => r.ngay);
+      capDays = Array.from(capByDay.keys()).sort();
+    }
+
+    const q = new URLSearchParams(location.search);
+    const qTab = q.get('tab');
+    const qNgay = q.get('ngay');
+    if (qTab && ['bcsx','nltt','htd','ttd'].includes(qTab)) tab = qTab;
+    if (qNgay) selByTab[tab] = qNgay;
+
+    setTab(tab);
     ro.observe(document.querySelector('.wrap'));
-    const upd = meta && meta.cap_nhat_luc ? ` 更新時間：${dmy(meta.cap_nhat_luc.slice(0,10))} ${meta.cap_nhat_luc.slice(11,16)}（越南時間）。` : '';
-    $('foot').insertAdjacentHTML('beforeend', ` 資料區間：${dmy(days[0])} 至 ${dmy(days[days.length-1])}（共 ${days.length} 天）。${upd} 因分區與全國資料取自 NSMO 不同資料來源，三區加總與全國總值可能有微小差異。`);
+
+    const upd1 = meta && meta.cap_nhat_luc ? `基礎資料更新：${dmy(meta.cap_nhat_luc.slice(0,10))} ${meta.cap_nhat_luc.slice(11,16)}` : '';
+    const upd2 = metaExtra && metaExtra.updated_at_vn ? `擴充資料更新：${dmy(metaExtra.updated_at_vn.slice(0,10))} ${metaExtra.updated_at_vn.slice(11,16)}` : '';
+    const parts = [upd1, upd2].filter(Boolean).join('｜');
+    $('foot').insertAdjacentHTML('beforeend',
+      ` ${parts ? parts + '（越南時間）。' : ''} 因分區與全國資料取自 NSMO 不同序列，三區加總與全國總值可能有微小差異；NSMO 網頁端 BCSX 分布圓餅圖誤標為 tr.kWh，本頁已更正為 API 實際單位 MWh。`);
   }).catch(err => {
     $('takeaway').textContent = '無法載入資料：' + err.message;
   });

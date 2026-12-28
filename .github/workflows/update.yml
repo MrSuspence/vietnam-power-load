@@ -2,8 +2,10 @@ name: 更新 NSMO 負載資料
 
 on:
   schedule:
-    - cron: "17 2 * * *"   # 越南時間 09:17（UTC+7）
-    - cron: "47 5 * * *"   # 越南時間 12:47（UTC+7）– 若上午 NSMO 尚未公布資料則進行補抓
+    - cron: "17 23 * * *"  # 越南時間 06:17（UTC+7）／台灣時間 07:17
+    - cron: "17 2 * * *"   # 越南時間 09:17（UTC+7）／台灣時間 10:17
+    - cron: "47 5 * * *"   # 越南時間 12:47（UTC+7）／台灣時間 13:47 – 補抓上午未公布資料
+    - cron: "17 11 * * *"  # 越南時間 18:17（UTC+7）／台灣時間 19:17 – 更新當日預測負載與邊際電價
   workflow_dispatch:
     inputs:
       tu_ngay:
@@ -41,8 +43,11 @@ jobs:
         with:
           ref: main
 
-      - name: 從 NSMO 抓取資料
+      - name: 從 NSMO 抓取負載與發電結構資料（BCSX）
         run: python -u scripts/fetch_nsmo.py
+
+      - name: 從 NSMO 抓取擴充資料（NLTT、HTĐ、TTĐ、總裝置容量）
+        run: python -u scripts/fetch_nsmo_extra.py
 
       - name: 提交新資料（commit & push）
         run: |
