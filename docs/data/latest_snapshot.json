@@ -1,5 +1,5 @@
 {
- "updated_at_vn": "2026-12-29T11:43+07:00",
+ "updated_at_vn": "2026-12-29T16:35+07:00",
  "d1": "2026-12-28",
  "d0": "2026-12-29",
  "nltt_week": [
@@ -322,35 +322,35 @@
   ]
  },
  "ttd_dispatch_forecast": {
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "rows": [
    {
     "key": "total",
     "label": "全國合計",
     "installed_mw": 99368.5,
-    "midday_mw": 40561.9,
-    "evening_mw": 51810.0
+    "midday_mw": 39402.9,
+    "evening_mw": 51128.4
    },
    {
     "key": "hydro",
     "label": "水力發電",
     "installed_mw": 27800.9,
-    "midday_mw": 3326.1,
-    "evening_mw": 16595.4
+    "midday_mw": 3156.5,
+    "evening_mw": 17068.5
    },
    {
     "key": "coal",
     "label": "燃煤發電",
     "installed_mw": 31042.0,
-    "midday_mw": 19382.4,
-    "evening_mw": 24581.5
+    "midday_mw": 19577.6,
+    "evening_mw": 24310.1
    },
    {
     "key": "gas",
     "label": "燃氣發電",
     "installed_mw": 12169.0,
-    "midday_mw": 3040.0,
-    "evening_mw": 6358.0
+    "midday_mw": 3317.2,
+    "evening_mw": 6880.5
    },
    {
     "key": "oil",
@@ -370,22 +370,22 @@
     "key": "solar_farm",
     "label": "地面型光電",
     "installed_mw": 9335.3,
-    "midday_mw": 7653.0,
+    "midday_mw": 6752.0,
     "evening_mw": 0.0
    },
    {
     "key": "wind",
     "label": "風力發電",
     "installed_mw": 8580.5,
-    "midday_mw": 1758.8,
-    "evening_mw": 3251.7
+    "midday_mw": 1534.8,
+    "evening_mw": 1849.5
    },
    {
     "key": "solar_rooftop",
     "label": "屋頂型光電",
     "installed_mw": 7755.3,
-    "midday_mw": 5035.9,
-    "evening_mw": 130.1
+    "midday_mw": 4699.0,
+    "evening_mw": 126.5
    },
    {
     "key": "other",
