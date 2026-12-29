@@ -1,5 +1,5 @@
 {
- "updated_at_vn": "2026-12-29T16:35+07:00",
+ "updated_at_vn": "2026-12-29T21:01+07:00",
  "d1": "2026-12-28",
  "d0": "2026-12-29",
  "nltt_week": [
@@ -336,7 +336,7 @@
     "label": "水力發電",
     "installed_mw": 27800.9,
     "midday_mw": 3156.5,
-    "evening_mw": 17068.5
+    "evening_mw": 18089.5
    },
    {
     "key": "coal",
@@ -350,7 +350,7 @@
     "label": "燃氣發電",
     "installed_mw": 12169.0,
     "midday_mw": 3317.2,
-    "evening_mw": 6880.5
+    "evening_mw": 5859.5
    },
    {
     "key": "oil",
