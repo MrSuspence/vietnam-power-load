@@ -1,7 +1,7 @@
 {
- "updated_at_vn": "2026-12-30T20:14+07:00",
- "d1": "2026-12-29",
- "d0": "2026-12-30",
+ "updated_at_vn": "2026-12-31T06:33+07:00",
+ "d1": "2026-12-30",
+ "d0": "2026-12-31",
  "nltt_week": [
   "2026-12-28",
   "2027-01-03"
@@ -10,12 +10,12 @@
   {
    "key": "hydro",
    "label": "水力發電",
-   "value": 128871.37
+   "value": 0.0
   },
   {
    "key": "coal",
    "label": "燃煤發電",
-   "value": 557719.48
+   "value": 0.0
   },
   {
    "key": "oil_do",
@@ -25,89 +25,89 @@
   {
    "key": "oil_fo",
    "label": "重油發電（FO）",
-   "value": 9803.0
+   "value": 0.0
   },
   {
    "key": "gas",
    "label": "燃氣渦輪",
-   "value": 134893.46
+   "value": 0.0
   },
   {
    "key": "gas_oil",
    "label": "燃氣渦輪（燒油）",
-   "value": 11214.72
+   "value": 0.0
   },
   {
    "key": "solar",
    "label": "太陽光電",
-   "value": 51745.96
+   "value": 0.0
   },
   {
    "key": "wind",
    "label": "風力發電",
-   "value": 48054.3
+   "value": 0.0
   },
   {
    "key": "biomass",
    "label": "生質能",
-   "value": 4627.43
+   "value": 0.0
   },
   {
    "key": "rooftop",
    "label": "屋頂型光電",
-   "value": 50995.75
+   "value": 0.0
   }
  ],
  "bcsx_by_owner_mwh": [
   {
    "key": "evn",
    "label": "EVN（越南電力集團）",
-   "value": 51385.63
+   "value": 0.0
   },
   {
    "key": "evngenco1",
    "label": "EVNGENCO 1",
-   "value": 102598.25
+   "value": 0.0
   },
   {
    "key": "evngenco2",
    "label": "EVNGENCO 2",
-   "value": 44642.54
+   "value": 0.0
   },
   {
    "key": "evngenco3",
    "label": "EVNGENCO 3",
-   "value": 129514.0
+   "value": 0.0
   },
   {
    "key": "pvn",
    "label": "PVN（越南油氣）",
-   "value": 93970.54
+   "value": 0.0
   },
   {
    "key": "tkv",
    "label": "TKV（煤炭礦產）",
-   "value": 31078.62
+   "value": 0.0
   },
   {
    "key": "bot",
    "label": "BOT（民營電廠）",
-   "value": 175385.99
+   "value": 0.0
   },
   {
    "key": "jsc",
    "label": "JSC（股份公司）",
-   "value": 63999.39
+   "value": 0.0
   },
   {
    "key": "import",
    "label": "進口電力",
-   "value": 9254.14
+   "value": 0.0
   },
   {
    "key": "other",
    "label": "其他",
-   "value": 17903.16
+   "value": 0.0
   }
  ],
  "nltt_plant_counts": [
