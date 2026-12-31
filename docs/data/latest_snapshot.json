@@ -1,5 +1,5 @@
 {
- "updated_at_vn": "2026-12-31T10:45+07:00",
+ "updated_at_vn": "2026-12-31T16:27+07:00",
  "d1": "2026-12-30",
  "d0": "2026-12-31",
  "nltt_week": [
@@ -119,7 +119,7 @@
   {
    "key": "wind",
    "label": "風力發電廠",
-   "count": 120
+   "count": 122
   },
   {
    "key": "biomass",
@@ -322,42 +322,42 @@
   ]
  },
  "ttd_dispatch_forecast": {
-  "date": "2026-12-31",
+  "date": "2027-01-01",
   "rows": [
    {
     "key": "total",
     "label": "全國合計",
     "installed_mw": 99368.5,
-    "midday_mw": 38299.9,
-    "evening_mw": 48230.3
+    "midday_mw": 29478.8,
+    "evening_mw": 40396.6
    },
    {
     "key": "hydro",
     "label": "水力發電",
     "installed_mw": 27800.9,
-    "midday_mw": 3133.6,
-    "evening_mw": 15254.4
+    "midday_mw": -316.9,
+    "evening_mw": 12358.7
    },
    {
     "key": "coal",
     "label": "燃煤發電",
     "installed_mw": 31042.0,
-    "midday_mw": 17929.9,
-    "evening_mw": 23605.9
+    "midday_mw": 13135.8,
+    "evening_mw": 20111.6
    },
    {
     "key": "gas",
     "label": "燃氣發電",
     "installed_mw": 12169.0,
-    "midday_mw": 3259.0,
-    "evening_mw": 6575.0
+    "midday_mw": 1789.0,
+    "evening_mw": 2783.5
    },
    {
     "key": "oil",
     "label": "燃油發電",
     "installed_mw": 1286.0,
-    "midday_mw": 132.0,
-    "evening_mw": 511.5
+    "midday_mw": 0.0,
+    "evening_mw": 0.0
    },
    {
     "key": "biomass",
@@ -370,28 +370,28 @@
     "key": "solar_farm",
     "label": "地面型光電",
     "installed_mw": 9335.3,
-    "midday_mw": 7693.4,
+    "midday_mw": 7019.2,
     "evening_mw": 0.0
    },
    {
     "key": "wind",
     "label": "風力發電",
     "installed_mw": 8580.5,
-    "midday_mw": 1026.8,
-    "evening_mw": 1908.0
+    "midday_mw": 4493.8,
+    "evening_mw": 4775.7
    },
    {
     "key": "solar_rooftop",
     "label": "屋頂型光電",
     "installed_mw": 7755.3,
-    "midday_mw": 4890.5,
-    "evening_mw": 141.2
+    "midday_mw": 3123.7,
+    "evening_mw": 132.8
    },
    {
     "key": "other",
     "label": "其他",
     "installed_mw": 1087.0,
-    "midday_mw": 40.7,
+    "midday_mw": 40.2,
     "evening_mw": 40.4
    }
   ]
